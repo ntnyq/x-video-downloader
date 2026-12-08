@@ -23,6 +23,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec wxt prepare
       - run: pnpm release:check
         env:
           RELEASE_TAG: ${{ github.ref_name }}
