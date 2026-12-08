@@ -57,6 +57,39 @@ test('preserves explicit save-location choices for existing users', () => {
   assert.equal(normalizePreferences({ saveAs: false }).saveAs, false)
 })
 
+test('GIF format defaults to MP4 and accepts GIF as an explicit choice', () => {
+  for (const value of [undefined, null, true, 'GIF', 'png', 'mp4']) {
+    assert.equal(
+      normalizePreferences({ gifDownloadFormat: value }).gifDownloadFormat,
+      'mp4',
+    )
+  }
+
+  assert.equal(
+    normalizePreferences({ gifDownloadFormat: 'gif' }).gifDownloadFormat,
+    'gif',
+  )
+})
+
+test('generates the GIF extension and inserts the converted dimensions in the filename', () => {
+  const request = { postId: '123', mediaIndex: 1 }
+
+  assert.equal(
+    buildFilename(
+      request,
+      '{postId}_{quality}.mp4',
+      { width: 480, height: 270 },
+      'gif',
+    ),
+    '123_480x270.gif',
+  )
+  assert.equal(
+    buildFilename(request, '{postId}.gif', undefined, 'gif'),
+    '123.gif',
+  )
+  assert.equal(buildFilename(request, '{postId}.mp4'), '123.mp4')
+})
+
 test('the new post UI is opt-in and only accepts an explicit boolean true', () => {
   for (const input of [
     undefined,

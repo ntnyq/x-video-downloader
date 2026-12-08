@@ -60,6 +60,24 @@ const {
 )
 
 const hasPostMedia = computed(() => props.posts.some(post => post.media.length))
+const selectionLabel = computed(() => {
+  if (
+    selectedCount.value === 1
+    && groups.value.some(group =>
+      group.rows.some(
+        row => row.checked && row.variant && row.media.kind === 'animated_gif',
+      ),
+    )
+  ) {
+    return i18n.t(
+      preferences.value.gifDownloadFormat === 'gif'
+        ? 'gif.downloadGif'
+        : 'gif.downloadMp4',
+    )
+  }
+
+  return i18n.t('download.selection')
+})
 const isDisabled = computed(() => !isReady.value || isPending.value)
 const isBatchDisabled = computed(
   () => isDisabled.value || !selectedCount.value || isOverLimit.value,
@@ -206,6 +224,7 @@ function handleConfirmDuplicates(event: MouseEvent) {
       @download="handleDownload"
       v-if="downloadableCount"
       :count="selectedCount"
+      :label="selectionLabel"
       :disabled="isBatchDisabled"
       :pending="isPending"
       :save-as="preferences.saveAs"

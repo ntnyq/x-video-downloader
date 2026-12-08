@@ -106,8 +106,8 @@ extension:
   name: X 動画ダウンローダー
 filename:
   empty: ファイル名のテンプレートを入力してください。
-  extension: .mp4 を自動追加
-  help: 変数：$1 投稿者、$2 投稿日（UTC）、$3 ポスト ID、$4 動画番号、$5 解像度。.mp4 は自動で付きます。投稿者や日付が不明な場合は unknown / undated を使用します。
+  extension: .mp4 または .gif を自動追加
+  help: 変数：$1 投稿者、$2 投稿日（UTC）、$3 ポスト ID、$4 動画番号、$5 解像度。.mp4 または .gif は自動で付きます。投稿者や日付が不明な場合は unknown / undated を使用します。
   preview: プレビュー（サンプルのポスト）
   reset: 初期値に戻す
   save: テンプレートを保存
@@ -118,6 +118,23 @@ filename:
   tooLong: テンプレートは 160 文字以内で入力してください。
   unsafe: "パス、制御文字、次の記号は使用できません：\\ / : * ? \" < > |"
   variables: テンプレート変数
+gif:
+  downloadGif: GIF をダウンロード
+  downloadMp4: MP4 をダウンロード
+  duplicate: この GIF はすでにダウンロードされています。
+  encoding: GIF に変換中…
+  failed: GIF に変換できませんでした。再試行するか、元のポストを再読み込みしてください。
+  fetching: 元の動画を取得中…
+  number: GIF $1
+  opened: GIF 変換ページを開きました。
+  permissionDenied: 変換するには video.twimg.com へのアクセスを許可してください。
+  permissionHelp: 変換を始めるには video.twimg.com へのアクセスを許可してください。GIF は端末上で作成されます。
+  saveFailed: GIF を保存できませんでした。再試行してください。
+  saving: GIF を保存中…
+  sourceUnavailable: この変換タスクは利用できません。X からもう一度ダウンロードしてください。
+  start: 変換を開始
+  title: GIF に変換
+  waiting: 変換を待機中…
 guide:
   description: ダウンロード設定と使い方
   formatsHelp: MP4 動画、動画形式の GIF、対応形式で配信された暗号化されていない X のライブ配信アーカイブに対応しています。blob URL は直接保存できる MP4 ではありません。
@@ -222,6 +239,10 @@ settings:
   downloadButtonPosition: ダウンロードボタンの位置
   downloadButtonPositionHelp: 右上を選ぶと、ポストの「⋯」ボタンの左側に表示します。変更はすぐに反映されます。
   downloads: ダウンロード
+  gifAsGif: GIF に変換
+  gifAsMp4: MP4 で保存
+  gifDownloadFormat: GIF の保存形式
+  gifDownloadFormatHelp: X で GIF と表示されるアニメーションに適用されます。変換後の GIF は通常、ファイルサイズが大きくなります。
   legacyUiDeprecated: 旧ダウンロード UI は近日中に廃止予定です。新しいダウンロード UI の有効化をおすすめします。
   newUi: 新しいダウンロード UI
   newUiHelp: ダウンロードアイコンの位置を選べます。クリックでダウンロードパネルを開き、ダブルクリックでダウンロード可能なすべての動画を最高画質で保存します。

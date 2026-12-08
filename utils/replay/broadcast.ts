@@ -40,8 +40,8 @@ export function isFinishedBroadcast(state: unknown): boolean {
  * @returns The request's media key, or undefined for another endpoint.
  */
 export function getBroadcastMediaKey(pathname: string): string | undefined {
-  return pathname.match(
-    /\/live_video_stream\/status\/(\d{1,3}_\d{1,25})(?:\.json)?$/,
+  return /\/live_video_stream\/status\/(\d{1,3}_\d{1,25})(?:\.json)?$/.exec(
+    pathname,
   )?.[1]
 }
 

@@ -323,7 +323,7 @@ export default defineContentScript({
 
       return {
         anchor: actions ?? article,
-        append: useNewUi && actions ? 'last' : actions ? 'after' : 'last',
+        append: actions && !useNewUi ? 'after' : 'last',
       }
     }
 

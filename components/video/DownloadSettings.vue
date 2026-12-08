@@ -20,12 +20,14 @@ import {
 } from '~/constants/preferences'
 import {
   normalizeDownloadButtonPosition,
+  normalizeGifDownloadFormat,
   normalizeQuality,
 } from '~/utils/download/preferences'
 import { logger } from '~/utils/logger'
 import {
   concurrencySetting,
   downloadButtonPositionSetting,
+  gifDownloadFormatSetting,
   newUiSetting,
   qualitySetting,
   saveAsSetting,
@@ -91,6 +93,13 @@ function updateDownloadButtonPosition(value: string) {
  */
 function updateQuality(value: string) {
   return savePreference(() => qualitySetting.setValue(normalizeQuality(value)))
+}
+
+/** Saves the format used for X animated GIFs. */
+function updateGifDownloadFormat(value: string) {
+  return savePreference(() =>
+    gifDownloadFormatSetting.setValue(normalizeGifDownloadFormat(value)),
+  )
 }
 
 /**
@@ -200,6 +209,35 @@ function updateConcurrency(value: number) {
           ></SelectContent
         >
       </Select>
+      <Label
+        for="gif-download-format"
+        class="text-sm"
+      >
+        {{ i18n.t('settings.gifDownloadFormat') }}
+      </Label>
+      <Select
+        @update:model-value="updateGifDownloadFormat"
+        :model-value="preferences.gifDownloadFormat"
+        :disabled="!isReady || isSaving"
+      >
+        <SelectTrigger
+          id="gif-download-format"
+          aria-describedby="gif-download-format-help"
+          class="text-xs"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="mp4">{{ i18n.t('settings.gifAsMp4') }}</SelectItem>
+          <SelectItem value="gif">{{ i18n.t('settings.gifAsGif') }}</SelectItem>
+        </SelectContent>
+      </Select>
+      <p
+        id="gif-download-format-help"
+        class="col-span-2 -mt-2 text-xs leading-relaxed text-muted-foreground"
+      >
+        {{ i18n.t('settings.gifDownloadFormatHelp') }}
+      </p>
       <Label
         for="download-concurrency"
         class="text-sm"

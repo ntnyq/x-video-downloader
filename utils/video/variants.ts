@@ -2,7 +2,12 @@ import { isArray, isNumber, isString, orderBy } from '@ntnyq/utils'
 import { MAX_MEDIA_URL_LENGTH, MAX_VIDEO_VARIANTS } from '../../constants/video'
 import { isRecord } from '../isRecord'
 import type { QualityPreference } from '../../types/download'
-import type { VideoVariant } from '../../types/video'
+import type { VideoMediaKind, VideoVariant } from '../../types/video'
+
+/** Recognizes X's downloadable post media kinds. */
+export function isVideoMediaKind(value: unknown): value is VideoMediaKind {
+  return isString(value) && ['animated_gif', 'video'].includes(value)
+}
 
 /**
  * Validates a video.twimg.com media URL and removes its fragment.
@@ -39,6 +44,36 @@ export function normalizeMediaUrl(
       return url.href
     }
   } catch {}
+}
+
+/** Identifies a DOM-only GIF when X serves both its animation and matching GIF thumbnail. */
+export function isXGifPreview(url: string, poster: string): boolean {
+  const source = normalizeMediaUrl(url)
+
+  if (!source || !poster) {
+    return false
+  }
+
+  const [, id] =
+    /^\/tweet_video\/([\w-]+)\.mp4$/.exec(new URL(source).pathname) ?? []
+
+  if (!id) {
+    return false
+  }
+
+  try {
+    const thumbnail = new URL(poster)
+    const path = `/tweet_video_thumb/${id}`
+
+    return (
+      thumbnail.origin === 'https://pbs.twimg.com'
+      && !thumbnail.username
+      && !thumbnail.password
+      && [path, `${path}.jpg`].includes(thumbnail.pathname)
+    )
+  } catch {
+    return false
+  }
 }
 
 /**

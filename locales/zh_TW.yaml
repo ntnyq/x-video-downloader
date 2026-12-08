@@ -106,8 +106,8 @@ extension:
   name: X 影片下載器
 filename:
   empty: 請輸入檔名範本。
-  extension: 自動新增 .mp4
-  help: 可用變數：$1 作者、$2 貼文日期（UTC）、$3 貼文 ID、$4 影片序號、$5 解析度。自動加上 .mp4，缺少作者或日期時使用 unknown / undated。
+  extension: 自動新增 .mp4 或 .gif
+  help: 可用變數：$1 作者、$2 貼文日期（UTC）、$3 貼文 ID、$4 影片序號、$5 解析度。自動加上 .mp4 或 .gif，缺少作者或日期時使用 unknown / undated。
   preview: 預覽（範例貼文）
   reset: 恢復預設
   save: 儲存範本
@@ -118,6 +118,23 @@ filename:
   tooLong: 範本不能超過 160 個字元。
   unsafe: "範本不能包含路徑、控制字元或 \\ / : * ? \" < > |。"
   variables: 範本變數
+gif:
+  downloadGif: 下載 GIF
+  downloadMp4: 下載 MP4
+  duplicate: 這個 GIF 已有完成的下載記錄。
+  encoding: 正在轉換為 GIF…
+  failed: 無法轉換這個 GIF，請重試或重新整理原貼文。
+  fetching: 正在取得來源影片…
+  number: 動圖 $1
+  opened: 已開啟 GIF 轉換頁面。
+  permissionDenied: 需要允許存取 video.twimg.com 才能轉換這個 GIF。
+  permissionHelp: 點選開始轉換後，請允許存取 video.twimg.com。GIF 會在你的裝置上產生。
+  saveFailed: 無法儲存 GIF，請重試。
+  saving: 正在儲存 GIF…
+  sourceUnavailable: 轉換工作無法使用，請從 X 重新開始下載。
+  start: 開始轉換
+  title: 轉換為 GIF
+  waiting: 正在等待轉換…
 guide:
   description: 下載設定與使用說明
   formatsHelp: 支援 MP4 影片、以影片形式儲存的 GIF，以及格式相容、已結束且未加密的 X 直播回放。頁面中的 blob 網址不是可直接儲存的 MP4。
@@ -222,6 +239,10 @@ settings:
   downloadButtonPosition: 下載按鈕位置
   downloadButtonPositionHelp: 右上角位置顯示在貼文的「⋯」左側，切換後立即生效。
   downloads: 下載
+  gifAsGif: 轉換為 GIF
+  gifAsMp4: 儲存為 MP4
+  gifDownloadFormat: GIF 下載格式
+  gifDownloadFormatHelp: 僅適用於 X 標記為 GIF 的動圖。轉換後的 GIF 檔案通常較大。
   legacyUiDeprecated: 舊版下載UI 即將棄用，建議開啟新版下載UI。
   newUi: 新版下載UI
   newUiHelp: 可選擇下載圖示的位置。按一下開啟下載面板，按兩下以最高畫質下載該貼文所有可下載的影片。

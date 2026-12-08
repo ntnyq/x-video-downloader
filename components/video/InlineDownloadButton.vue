@@ -39,12 +39,23 @@ const downloadable = computed(
         preferences.value.quality,
       )
 
-      return variant ? [{ variant, index: index + 1 }] : []
+      return variant ? [{ variant, kind: media.kind, index: index + 1 }] : []
     }) ?? [],
 )
 const quickLabel = computed(() => {
   if (props.post?.broadcastId) {
     return i18n.t('replay.download')
+  }
+
+  if (
+    downloadable.value.length === 1
+    && downloadable.value[0]?.kind === 'animated_gif'
+  ) {
+    return i18n.t(
+      preferences.value.gifDownloadFormat === 'gif'
+        ? 'gif.downloadGif'
+        : 'gif.downloadMp4',
+    )
   }
 
   return downloadable.value.length === 1

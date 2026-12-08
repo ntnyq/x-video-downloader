@@ -106,8 +106,8 @@ extension:
   name: X Video Downloader
 filename:
   empty: Enter a filename template.
-  extension: Adds .mp4 automatically
-  help: 'Variables: $1 author, $2 post date (UTC), $3 post ID, $4 video number, $5 resolution. Adds .mp4 automatically. Missing authors or dates use unknown / undated.'
+  extension: Adds .mp4 or .gif automatically
+  help: 'Variables: $1 author, $2 post date (UTC), $3 post ID, $4 video number, $5 resolution. Adds .mp4 or .gif automatically. Missing authors or dates use unknown / undated.'
   preview: Preview (sample post)
   reset: Restore default
   save: Save template
@@ -118,6 +118,23 @@ filename:
   tooLong: The template must be 160 characters or fewer.
   unsafe: "Paths, control characters and these symbols are not allowed: \\ / : * ? \" < > |"
   variables: Template variables
+gif:
+  downloadGif: Download GIF
+  downloadMp4: Download MP4
+  duplicate: This GIF has already been downloaded.
+  encoding: Converting to GIF…
+  failed: Could not convert this GIF. Try again or refresh the original post.
+  fetching: Getting source video…
+  number: GIF $1
+  opened: Opened the GIF conversion page.
+  permissionDenied: Allow access to video.twimg.com to convert this GIF.
+  permissionHelp: Allow access to video.twimg.com to start converting. The GIF is created on your device.
+  saveFailed: Could not save the GIF. Try again.
+  saving: Saving GIF…
+  sourceUnavailable: This conversion task is unavailable. Start the download again from X.
+  start: Start conversion
+  title: Convert to GIF
+  waiting: Waiting for the converter…
 guide:
   description: Download settings and getting started
   formatsHelp: Supports MP4 videos, GIFs stored as video, and completed, unencrypted X live replays in compatible formats. A blob URL is not a directly downloadable MP4.
@@ -222,6 +239,10 @@ settings:
   downloadButtonPosition: Download button position
   downloadButtonPositionHelp: The top-right position places the icon to the left of the post’s More (⋯) button. Changes apply immediately.
   downloads: Downloads
+  gifAsGif: Convert to GIF
+  gifAsMp4: Save as MP4
+  gifDownloadFormat: GIF download format
+  gifDownloadFormatHelp: Applies to animations marked as GIF on X. Converted GIF files are usually larger.
   legacyUiDeprecated: The legacy download UI will be deprecated soon. We recommend enabling the new download UI.
   newUi: New download UI
   newUiHelp: Choose where the download icon appears. Click to open the download panel; double-click to download every available video at the highest quality.

@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { MAX_MEDIA_URL_LENGTH } from '../constants/video'
-import { normalizeDownloadRequest } from '../utils/download/requests'
+import {
+  createDownloadRequest,
+  normalizeDownloadRequest,
+} from '../utils/download/requests'
 import { isAllowedSender } from '../utils/extension/sender'
 import { isRecord } from '../utils/isRecord'
 import { normalizeReplayUrl } from '../utils/replay/url'
 import { extractPostIdFromUrl } from '../utils/video/identity'
 import { extractVideoPosts, normalizePost } from '../utils/video/posts'
-import { normalizeMediaUrl, normalizeVariants } from '../utils/video/variants'
+import {
+  isXGifPreview,
+  normalizeMediaUrl,
+  normalizeVariants,
+} from '../utils/video/variants'
 
 const URL_HD =
   'https://video.twimg.com/ext_tw_video/1/pu/vid/avc1/1280x720/high.mp4?tag=12'
@@ -163,6 +170,48 @@ test('extracts timeline, quote, retweet, GIF and multiple media independently', 
   assert.equal(
     posts.every(post => post.media[0]?.variants[0]?.url === URL_HD),
     true,
+  )
+})
+
+test('retains the verified media kind through capture and download request normalization', () => {
+  for (const kind of ['animated_gif', 'video']) {
+    const [captured] = extractVideoPosts(tweet('123', kind))
+    const post = normalizePost(captured)
+    const media = post?.media[0]
+    const variant = media?.variants[0]
+
+    assert.ok(post && variant)
+    assert.equal(media.kind, kind)
+    const request = createDownloadRequest(post, 1, variant)
+
+    assert.equal(normalizeDownloadRequest(request)?.kind, kind)
+    assert.equal(
+      normalizeDownloadRequest({ ...request, kind: 'photo' }),
+      undefined,
+    )
+  }
+
+  const fallback = normalizePost({
+    id: '123',
+    media: [{ variants: [{ url: URL_HD }] }],
+  })
+
+  assert.ok(fallback)
+  assert.equal(fallback.media[0]?.kind, undefined)
+})
+
+test('recognizes the paired X GIF source and thumbnail on public post pages', () => {
+  const gif = 'https://video.twimg.com/tweet_video/DBMDLy_U0AAqUWP.mp4'
+  const thumbnail = 'https://pbs.twimg.com/tweet_video_thumb/DBMDLy_U0AAqUWP'
+
+  assert.equal(isXGifPreview(gif, `${thumbnail}?format=jpg&name=large`), true)
+  assert.equal(isXGifPreview(gif, `${thumbnail}.jpg`), true)
+  assert.equal(isXGifPreview(URL_HD, thumbnail), false)
+  assert.equal(isXGifPreview(gif, ''), false)
+  assert.equal(isXGifPreview(gif, `${thumbnail}other.jpg`), false)
+  assert.equal(
+    isXGifPreview(gif, thumbnail.replace('pbs.twimg.com', 'example.com')),
+    false,
   )
 })
 

@@ -39,6 +39,26 @@ test('skips unrelated timestamps and malformed media links when locating a post'
   assert.equal(getArticlePostId(article), '456')
 })
 
+test('uses the current permalink on public post pages without a timestamp element', () => {
+  const link = {
+    href: 'https://x.com/FloodSocial/status/870042717589340160',
+    closest: () => null,
+  }
+  const article = {
+    querySelector: () => null,
+    querySelectorAll(selector: string) {
+      return selector.includes('aria-current') ? [link] : []
+    },
+  } as unknown as Element
+
+  assert.equal(
+    getArticlePostId(article, '870042717589340160'),
+    '870042717589340160',
+  )
+  assert.equal(getArticlePostId(article, '123'), undefined)
+  assert.equal(getArticlePostId(article), undefined)
+})
+
 /**
  * Creates a controllable WXT context with observable timers and invalidation callbacks.
  *

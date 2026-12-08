@@ -1,19 +1,19 @@
 import { browser } from '#imports'
-import { ReplayCancelledError, ReplaySaveError } from './replayErrors'
+import { BlobSaveCancelledError, BlobSaveError } from './blobSaveErrors'
 
 /**
- * Saves an OPFS file through the browser and holds its Blob URL until the download settles.
+ * Saves a Blob through the browser and holds its Blob URL until the download settles.
  *
- * @param file - Validated replay MP4 to save.
+ * @param file - Encoded file to save.
  * @param filename - Suggested filename for the native download.
  * @param saveAs - Whether to ask the user where to save the file.
  * @param signal - Signal used to cancel the native download.
- * @returns A promise that resolves when the browser reports completion.
- * @throws {ReplayCancelledError} When the user cancels via the browser.
- * @throws {ReplaySaveError} When the browser cannot start or complete the download.
+ * @returns The native download ID and source URL after the browser reports completion.
+ * @throws {BlobSaveCancelledError} When the user cancels via the browser.
+ * @throws {BlobSaveError} When the browser cannot start or complete the download.
  */
-export async function saveReplay(
-  file: File,
+export async function saveBlob(
+  file: Blob,
   filename: string,
   saveAs: boolean,
   signal: AbortSignal,
@@ -44,10 +44,10 @@ export async function saveReplay(
         error instanceof Error
         && /USER_CANCELED|cancel/i.test(error.message)
       ) {
-        throw new ReplayCancelledError()
+        throw new BlobSaveCancelledError()
       }
 
-      throw new ReplaySaveError()
+      throw new BlobSaveError()
     }
 
     // A small file can finish before the browser returns its native ID.
@@ -64,8 +64,8 @@ export async function saveReplay(
         } else if (state === 'interrupted') {
           reject(
             error === 'USER_CANCELED'
-              ? new ReplayCancelledError()
-              : new ReplaySaveError(),
+              ? new BlobSaveCancelledError()
+              : new BlobSaveError(),
           )
         }
       }
@@ -77,7 +77,7 @@ export async function saveReplay(
       }
       onErased = erasedId => {
         if (erasedId === downloadId) {
-          reject(new ReplaySaveError())
+          reject(new BlobSaveError())
         }
       }
 
@@ -88,10 +88,10 @@ export async function saveReplay(
             if (item) {
               check(item.state, item.error)
             } else {
-              reject(new ReplaySaveError())
+              reject(new BlobSaveError())
             }
           })
-          .catch(() => reject(new ReplaySaveError()))
+          .catch(() => reject(new BlobSaveError()))
 
       cancel = () => {
         browser.downloads
@@ -110,6 +110,11 @@ export async function saveReplay(
 
       readState()
     })
+
+    return {
+      id: downloadId,
+      url,
+    }
   } finally {
     if (cancel) {
       signal.removeEventListener('abort', cancel)

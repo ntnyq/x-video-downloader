@@ -8,7 +8,11 @@ import {
 } from '../../constants/video'
 import { isRecord } from '../isRecord'
 import { extractBroadcastIdFromUrl, isBroadcastId, isPostId } from './identity'
-import { normalizeMediaUrl, normalizeVariants } from './variants'
+import {
+  isVideoMediaKind,
+  normalizeMediaUrl,
+  normalizeVariants,
+} from './variants'
 import type { VideoMedia, VideoPost } from '../../types/video'
 
 /**
@@ -88,6 +92,7 @@ export function normalizePost(value: unknown): VideoPost | undefined {
 
     const variants = normalizeVariants(item['variants'])
     const hasHls = item['hasHls'] === true
+    const kind = item['kind']
 
     if (!variants.length && !hasHls) {
       continue
@@ -99,6 +104,7 @@ export function normalizePost(value: unknown): VideoPost | undefined {
         : String(media.length + 1),
       variants,
       hasHls,
+      ...(isVideoMediaKind(kind) ? { kind } : {}),
     })
   }
 
@@ -193,7 +199,7 @@ export function extractVideoPosts(payload: unknown): VideoPost[] {
           media: (isArray(items) ? items : [])
             .filter(isRecord)
             .flatMap(item => {
-              if (item['type'] !== 'video' && item['type'] !== 'animated_gif') {
+              if (!isVideoMediaKind(item['type'])) {
                 return []
               }
 
@@ -203,6 +209,7 @@ export function extractVideoPosts(payload: unknown): VideoPost[] {
               return [
                 {
                   id: item['id_str'] ?? item['media_key'],
+                  kind: item['type'],
                   variants,
                   hasHls:
                     isArray(variants)

@@ -1,5 +1,6 @@
 import { noop } from '@ntnyq/utils'
 import { buildFilename } from '~/utils/download/filename'
+import { saveBlob } from '~/utils/download/saveBlob'
 import { ReplayStorageError } from '~/utils/replay/errors'
 import {
   getReplayStorageBudget,
@@ -7,7 +8,6 @@ import {
 } from '~/utils/replay/storage'
 import { assembleReplay } from './assembleReplay'
 import { ReplayBusyError } from './replayErrors'
-import { saveReplay } from './saveReplay'
 import { stageReplay } from './stageReplay'
 import type { DownloadPreferences } from '~/types/download'
 import type { BroadcastReplay } from '~/utils/replay/broadcast'
@@ -151,7 +151,7 @@ export async function downloadReplay(
           )
 
           onProgress({ phase: 'saving' })
-          await saveReplay(result.file, filename, preferences.saveAs, signal)
+          await saveBlob(result.file, filename, preferences.saveAs, signal)
         } finally {
           await result.dispose().catch(noop)
         }

@@ -4,6 +4,9 @@ export type QualityPreference = '1080p' | '720p' | 'highest' | 'smallest'
 
 export type DownloadButtonPosition = 'actionRow' | 'postHeader'
 
+/** Output formats available when X labels the source as an animated GIF. */
+export type GifDownloadFormat = 'gif' | 'mp4'
+
 export interface DownloadPreferences {
   /**
    * Maximum number of transfers allowed to run concurrently, from 1 to 6.
@@ -17,6 +20,8 @@ export interface DownloadPreferences {
    * Filename pattern using author, date, postId, index, and quality tokens.
    */
   filenameTemplate: string
+  /** Whether to retain X's MP4 or convert it to a GIF. */
+  gifDownloadFormat: GifDownloadFormat
   /**
    * Preferred strategy for selecting a downloadable MP4 version.
    */

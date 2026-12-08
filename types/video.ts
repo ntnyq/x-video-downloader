@@ -17,6 +17,9 @@ export interface VideoVariant {
   width: number
 }
 
+/** Media types explicitly identified by the X response. */
+export type VideoMediaKind = 'animated_gif' | 'video'
+
 export interface VideoMedia {
   /**
    * Whether an HLS stream exists, including media with no downloadable MP4.
@@ -30,6 +33,8 @@ export interface VideoMedia {
    * Downloadable MP4 versions ordered by pixel count and then bitrate.
    */
   variants: VideoVariant[]
+  /** X media type, absent for DOM-only sources and older captures. */
+  kind?: VideoMediaKind
 }
 
 export interface VideoPost {
@@ -99,6 +104,8 @@ export interface DownloadRequest {
    * Post creation time normalized to an ISO 8601 string, when available.
    */
   createdAt?: string
+  /** X media type used to choose the output format. */
+  kind?: VideoMediaKind
 }
 
 export type DownloadResult =

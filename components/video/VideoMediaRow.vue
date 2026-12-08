@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '~/components/ui/select'
+import { useDownloadPreferences } from '~/composables/useDownloadPreferences'
 import { formatVariant } from '~/utils/video/variants'
 import type { VNode } from 'vue'
 import type { VideoMedia, VideoVariant } from '~/types/video'
@@ -45,7 +46,7 @@ interface Props {
   hideDownload?: boolean
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
   /**
@@ -65,6 +66,25 @@ const emit = defineEmits<{
 defineSlots<{
   default?: () => VNode[]
 }>()
+
+const { preferences } = useDownloadPreferences()
+
+const isGif = computed(() => props.media.kind === 'animated_gif')
+const gifFormat = computed(() =>
+  preferences.value.gifDownloadFormat === 'gif' ? 'GIF' : 'MP4',
+)
+const outputFormat = computed(() =>
+  props.variant
+    ? isGif.value
+      ? gifFormat.value
+      : 'MP4'
+    : i18n.t('video.hlsShort'),
+)
+const downloadLabel = computed(() =>
+  isGif.value
+    ? i18n.t(gifFormat.value === 'GIF' ? 'gif.downloadGif' : 'gif.downloadMp4')
+    : i18n.t('download.saveVideo', [props.index]),
+)
 
 const selectId = useId()
 
@@ -99,10 +119,10 @@ function handleCheck(value: boolean | 'indeterminate') {
           :for="variant ? selectId : undefined"
           class="text-xs font-medium"
         >
-          {{ i18n.t('video.number', [index]) }}
+          {{ i18n.t(isGif ? 'gif.number' : 'video.number', [index]) }}
         </Label>
         <p class="mt-1 text-[11px] text-muted-foreground">
-          {{ variant ? 'MP4' : i18n.t('video.hlsShort') }}
+          {{ outputFormat }}
         </p>
       </div>
       <template v-if="variant">
@@ -138,7 +158,7 @@ function handleCheck(value: boolean | 'indeterminate') {
           @click="emit('download', $event)"
           v-if="!hideDownload"
           :disabled
-          :label="i18n.t('download.saveVideo', [index])"
+          :label="downloadLabel"
           icon="download"
         />
       </template>

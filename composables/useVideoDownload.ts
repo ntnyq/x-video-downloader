@@ -63,7 +63,9 @@ export function useVideoDownload(
         )
       }
 
-      message.value = i18n.t('download.queued')
+      message.value = i18n.t(
+        result['conversion'] === 'gif' ? 'gif.opened' : 'download.queued',
+      )
 
       return true
     } catch (error) {

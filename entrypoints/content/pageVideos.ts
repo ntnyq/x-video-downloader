@@ -13,7 +13,7 @@ import {
   isBroadcastId,
 } from '~/utils/video/identity'
 import { normalizePost } from '~/utils/video/posts'
-import { normalizeVariants } from '~/utils/video/variants'
+import { isXGifPreview, normalizeVariants } from '~/utils/video/variants'
 import type { ContentScriptContext } from '#imports'
 import type { PageVideos, VideoPost } from '~/types/video'
 import type { BroadcastReplay } from '~/utils/replay/broadcast'
@@ -23,9 +23,13 @@ import type { BroadcastReplay } from '~/utils/replay/broadcast'
  * Quoted-post timestamp links are excluded when selecting the owning post.
  *
  * @param article - Timeline article whose owning post should be identified.
+ * @param currentPostId - Post ID in the page URL, when available.
  * @returns The post identifier, or undefined when no supported permalink is found.
  */
-export function getArticlePostId(article: Element): string | undefined {
+export function getArticlePostId(
+  article: Element,
+  currentPostId?: string,
+): string | undefined {
   const analytics = article.querySelector<HTMLAnchorElement>(
     '[role="group"] a[href*="/analytics"]',
   )
@@ -46,6 +50,20 @@ export function getArticlePostId(article: Element): string | undefined {
 
     if (postId) {
       return postId
+    }
+  }
+
+  // Public post pages mark the timestamp permalink as current without a <time> element.
+  if (currentPostId) {
+    for (const link of article.querySelectorAll<HTMLAnchorElement>(
+      'a[aria-current="page"][href*="/status/"]',
+    )) {
+      if (
+        !link.closest('[data-testid="quoteTweet"], [role="link"]')
+        && extractPostIdFromUrl(link.href) === currentPostId
+      ) {
+        return currentPostId
+      }
     }
   }
 
@@ -184,7 +202,7 @@ export function createPageVideos(ctx: ContentScriptContext) {
     }
 
     for (const article of document.querySelectorAll('article')) {
-      const postId = getArticlePostId(article)
+      const postId = getArticlePostId(article, currentPostId)
 
       for (const id of getArticleBroadcastIds(article)) {
         visibleIds.add(`broadcast-${id}`)
@@ -246,9 +264,17 @@ export function createPageVideos(ctx: ContentScriptContext) {
             })),
           )
 
-          return variants.length
-            ? [{ id: `dom-${index}`, variants, hasHls: false }]
-            : []
+          if (!variants.length) {
+            return []
+          }
+
+          const kind = variants.every(variant =>
+            isXGifPreview(variant.url, video.poster),
+          )
+            ? 'animated_gif'
+            : undefined
+
+          return [{ id: `dom-${index}`, variants, hasHls: false, kind }]
         },
       )
 
@@ -398,7 +424,7 @@ export function createPageVideos(ctx: ContentScriptContext) {
   }
 
   function getArticleVideoId(article: Element) {
-    const postId = getArticlePostId(article)
+    const postId = getArticlePostId(article, snapshot.value.currentPostId)
 
     if (postId && cache.get(postId)?.media.length) {
       return postId

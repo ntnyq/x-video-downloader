@@ -22,6 +22,8 @@ import { downloadRecords } from '~/utils/storage/downloadRecords'
 import { isBroadcastId, isPostId, isXUrl } from '~/utils/video/identity'
 import { normalizeMediaUrl } from '~/utils/video/variants'
 import { createDownloadManager } from './downloadManager'
+import type { DownloadPreferences } from '~/types/download'
+import type { DownloadRequest } from '~/types/video'
 
 const log = logger.withTag('background')
 
@@ -120,6 +122,48 @@ export default defineBackground(() => {
 
   const popupUrl = browser.runtime.getURL('/popup.html')
   const replayPageUrl = browser.runtime.getURL('/replay.html')
+  const gifPageUrl = browser.runtime.getURL('/gif.html')
+
+  browser.tabs.onRemoved.addListener(tabId => {
+    browser.storage.session.remove(`gifJob:${tabId}`).catch(error => {
+      log.warn('Could not remove GIF conversion task', error)
+    })
+  })
+
+  /** Transfers admitted GIF sources to a reloadable, tab-scoped conversion page. */
+  async function openGifJob(
+    requests: DownloadRequest[],
+    preferences: DownloadPreferences,
+  ) {
+    const { id } = await browser.tabs.create({
+      url: 'about:blank',
+      active: false,
+    })
+
+    if (isUndefined(id)) {
+      throw new Error('actionFailed')
+    }
+
+    const key = `gifJob:${id}`
+
+    try {
+      await browser.storage.session.set({
+        [key]: {
+          requests,
+          filenameTemplate: preferences.filenameTemplate,
+          saveAs: preferences.saveAs,
+        },
+      })
+      await browser.tabs.update(id, { url: gifPageUrl, active: true })
+    } catch (error) {
+      await Promise.allSettled([
+        browser.storage.session.remove(key),
+        browser.tabs.remove(id),
+      ])
+
+      throw error
+    }
+  }
 
   async function getCapturedReplay(tabId: number, broadcastId: string) {
     const response: unknown = await browser.tabs.sendMessage(
@@ -147,6 +191,7 @@ export default defineBackground(() => {
         || ![
           'open-broadcast-replay-v1',
           'get-broadcast-replay-v1',
+          'get-gif-job',
           'download-video',
           'download-videos',
           'get-downloads',
@@ -178,6 +223,29 @@ export default defineBackground(() => {
           .then(replay =>
             sendResponse(replay ? { ok: true, replay } : { ok: false }),
           )
+          .catch(() => sendResponse({ ok: false }))
+
+        return true
+      }
+
+      if (type === 'get-gif-job') {
+        const tabId = sender.tab?.id
+
+        if (
+          sender.id !== browser.runtime.id
+          || sender.url !== gifPageUrl
+          || isUndefined(tabId)
+        ) {
+          sendResponse({ ok: false, error: 'invalidSender' })
+
+          return
+        }
+
+        const key = `gifJob:${tabId}`
+
+        browser.storage.session
+          .get(key)
+          .then(items => sendResponse({ ok: true, job: items[key] }))
           .catch(() => sendResponse({ ok: false }))
 
         return true
@@ -265,12 +333,63 @@ export default defineBackground(() => {
           const request = normalizeDownloadRequest(message)
 
           if (request) {
+            if (request.kind === 'animated_gif') {
+              const preferences = await getDownloadPreferences()
+
+              if (preferences.gifDownloadFormat === 'gif') {
+                await openGifJob([request], preferences)
+
+                return {
+                  ok: true,
+                  conversion: 'gif',
+                }
+              }
+            }
+
             return manager.enqueueDownload(request, message['force'] === true)
           }
         } else if (type === 'download-videos') {
           const requests = normalizeBatchRequest(message)
 
           if (requests) {
+            if (requests.some(request => request.kind === 'animated_gif')) {
+              const preferences = await getDownloadPreferences()
+
+              if (preferences.gifDownloadFormat === 'gif') {
+                const gifs = requests.filter(
+                  request => request.kind === 'animated_gif',
+                )
+                const videos = requests.filter(
+                  request => request.kind !== 'animated_gif',
+                )
+                const [gifJob, mp4] = await Promise.allSettled([
+                  openGifJob(gifs, preferences),
+                  videos.length
+                    ? manager.batch(videos, message['force'] === true)
+                    : [],
+                ])
+                const results = mp4.status === 'fulfilled' ? mp4.value : []
+                const gifResult =
+                  gifJob.status === 'fulfilled'
+                    ? { ok: true, conversion: 'gif' }
+                    : { ok: false, error: 'actionFailed' }
+                let index = 0
+
+                return {
+                  ok: true,
+                  results: requests.map(({ kind, postId, mediaIndex }) =>
+                    kind === 'animated_gif'
+                      ? { postId, mediaIndex, result: gifResult }
+                      : (results[index++] ?? {
+                          postId,
+                          mediaIndex,
+                          result: { ok: false, error: 'actionFailed' },
+                        }),
+                  ),
+                }
+              }
+            }
+
             return {
               ok: true,
               results: await manager.batch(requests, message['force'] === true),

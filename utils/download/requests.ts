@@ -10,7 +10,7 @@ import { MAX_POST_MEDIA } from '../../constants/video'
 import { isRecord } from '../isRecord'
 import { isPostId } from '../video/identity'
 import { normalizePostMetadata } from '../video/posts'
-import { normalizeMediaUrl } from '../video/variants'
+import { isVideoMediaKind, normalizeMediaUrl } from '../video/variants'
 import type {
   DownloadRequest,
   VideoPost,
@@ -30,6 +30,8 @@ export function createDownloadRequest(
   mediaIndex: number,
   variant: VideoVariant,
 ): DownloadRequest {
+  const kind = post.media[mediaIndex - 1]?.kind
+
   return {
     type: 'download-video',
     postId: post.id,
@@ -37,6 +39,7 @@ export function createDownloadRequest(
     url: variant.url,
     author: post.author,
     createdAt: post.createdAt,
+    ...(kind ? { kind } : {}),
   }
 }
 
@@ -59,6 +62,7 @@ export function normalizeDownloadRequest(
 
   const url = normalizeMediaUrl(value['url'])
   const mediaIndex = value['mediaIndex']
+  const kind = value['kind']
 
   if (
     !url
@@ -66,6 +70,7 @@ export function normalizeDownloadRequest(
     || !isInteger(mediaIndex)
     || mediaIndex < 1
     || mediaIndex > MAX_POST_MEDIA
+    || (kind !== undefined && !isVideoMediaKind(kind))
   ) {
     return
   }
@@ -75,6 +80,7 @@ export function normalizeDownloadRequest(
     postId: value['postId'],
     url,
     mediaIndex,
+    ...(kind ? { kind } : {}),
     ...normalizePostMetadata(value),
   }
 }

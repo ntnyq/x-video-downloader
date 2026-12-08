@@ -143,9 +143,20 @@ export function usePostDownloads(
             && item['result']['error'] === 'duplicateDownload',
         ),
       )
-      message.value = i18n.t('download.created', [
-        results.length - failures.length,
-      ])
+      const conversions = results.filter(
+        ({ result }) =>
+          isRecord(result)
+          && result['ok'] === true
+          && result['conversion'] === 'gif',
+      ).length
+      const queued = results.length - failures.length - conversions
+
+      message.value = [
+        queued || !conversions ? i18n.t('download.created', [queued]) : '',
+        conversions ? i18n.t('gif.opened') : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
       const errors = failures.filter(
         item =>
           !isRecord(item['result'])

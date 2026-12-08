@@ -8,6 +8,8 @@ interface Props {
    * Number of checked downloadable videos.
    */
   count: number
+  /** Action label for the current selection. */
+  label: string
   /**
    * Prevents an invalid or duplicate submission.
    */
@@ -46,7 +48,7 @@ const emit = defineEmits<{
         :disabled
         class="text-xs"
         ><UiIcon name="download" />{{
-          pending ? i18n.t('download.starting') : i18n.t('download.selection')
+          pending ? i18n.t('download.starting') : label
         }}</Button
       >
     </div>

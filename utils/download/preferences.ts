@@ -12,6 +12,7 @@ import { validateFilenameTemplate } from './filename'
 import type {
   DownloadButtonPosition,
   DownloadPreferences,
+  GifDownloadFormat,
   QualityPreference,
 } from '../../types/download'
 
@@ -52,6 +53,11 @@ export function normalizeDownloadButtonPosition(
   return value === 'postHeader' ? value : DEFAULT_DOWNLOAD_BUTTON_POSITION
 }
 
+/** Defaults older and invalid GIF preferences to the original MP4. */
+export function normalizeGifDownloadFormat(value: unknown): GifDownloadFormat {
+  return value === 'gif' ? 'gif' : 'mp4'
+}
+
 /**
  * Validates stored preferences and supplies safe defaults for invalid fields.
  *
@@ -70,6 +76,7 @@ export function normalizePreferences(value: unknown): DownloadPreferences {
     saveAs: isBoolean(input['saveAs']) ? input['saveAs'] : false,
     useNewUi: input['useNewUi'] === true,
     quality: normalizeQuality(input['quality']),
+    gifDownloadFormat: normalizeGifDownloadFormat(input['gifDownloadFormat']),
     filenameTemplate:
       isString(template) && !validateFilenameTemplate(template)
         ? template

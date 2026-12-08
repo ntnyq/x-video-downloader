@@ -8,6 +8,7 @@ import {
 import { normalizePreferences } from '../download/preferences'
 import type {
   DownloadButtonPosition,
+  GifDownloadFormat,
   QualityPreference,
 } from '../../types/download'
 
@@ -46,6 +47,11 @@ export const qualitySetting = storage.defineItem<QualityPreference>(
   'local:quality',
   { fallback: DEFAULT_QUALITY },
 )
+/** Output format used for X animated GIFs. */
+export const gifDownloadFormatSetting = storage.defineItem<GifDownloadFormat>(
+  'local:gifDownloadFormat',
+  { fallback: 'mp4' },
+)
 /**
  * User-defined template for generating MP4 filenames.
  */
@@ -68,6 +74,7 @@ export async function getDownloadPreferences() {
     concurrency,
     useNewUi,
     downloadButtonPosition,
+    gifDownloadFormat,
   ] = await Promise.all([
     saveAsSetting.getValue(),
     qualitySetting.getValue(),
@@ -75,6 +82,7 @@ export async function getDownloadPreferences() {
     concurrencySetting.getValue(),
     newUiSetting.getValue(),
     downloadButtonPositionSetting.getValue(),
+    gifDownloadFormatSetting.getValue(),
   ])
 
   return normalizePreferences({
@@ -84,5 +92,6 @@ export async function getDownloadPreferences() {
     concurrency,
     useNewUi,
     downloadButtonPosition,
+    gifDownloadFormat,
   })
 }

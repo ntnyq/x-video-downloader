@@ -13,3 +13,18 @@ changes:
       - entrypoints/content/index.ts
       - utils/storage/downloadPreferences.ts
     commits: []
+  - id: animated-gif-download
+    type: changelog.feature
+    messages:
+      en: Download animations from X as GIF files or save them as MP4, and choose the default format in Settings.
+      zh_CN: 支持将 X 动图下载为 GIF 或保存为 MP4，并可在设置中选择默认格式。
+      zh_TW: 支援將 X 動圖下載為 GIF 或儲存為 MP4，並可在設定中選擇預設格式。
+      ja: X のアニメーションを GIF または MP4 として保存でき、設定で既定の形式を選べます。
+      ko: X의 애니메이션을 GIF 또는 MP4로 저장하고 설정에서 기본 형식을 선택할 수 있습니다.
+    paths:
+      - components/video/DownloadSettings.vue
+      - components/video/VideoMediaRow.vue
+      - entrypoints/background/index.ts
+      - entrypoints/gif/App.vue
+      - entrypoints/gif/downloadGif.ts
+    commits: []

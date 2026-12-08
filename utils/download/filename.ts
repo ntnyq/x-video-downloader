@@ -45,13 +45,14 @@ export function validateFilenameTemplate(
 }
 
 /**
- * Expands a filename template and produces a safe, bounded MP4 basename.
+ * Expands a filename template and produces a safe, bounded media basename.
  * Invalid templates and missing metadata use defaults; the stem is capped at 200 UTF-8 bytes.
  *
  * @param request - Validated download request with optional post metadata.
  * @param template - Filename pattern containing supported replacement tokens.
  * @param dimensions - Selected rendition dimensions used in place of dimensions inferred from the media URL.
- * @returns A sanitized filename ending in .mp4 with no directory segments.
+ * @param extension - Output file extension, defaulting to MP4.
+ * @returns A sanitized filename with no directory segments.
  */
 export function buildFilename(
   request: Omit<DownloadRequest, 'type' | 'url'> & {
@@ -60,6 +61,7 @@ export function buildFilename(
   },
   template: string,
   dimensions?: Pick<VideoVariant, 'width' | 'height'>,
+  extension: 'gif' | 'mp4' = 'mp4',
 ): string {
   const variant = dimensions ?? normalizeVariants([{ url: request.url }])[0]
   const values: Record<string, string> = {
@@ -76,7 +78,7 @@ export function buildFilename(
     ? DEFAULT_FILENAME_TEMPLATE
     : template
   const stem = validTemplate
-    .replace(/\.mp4$/i, '')
+    .replace(extension === 'gif' ? /\.(?:gif|mp4)$/i : /\.mp4$/i, '')
     .replace(/\{(\w+)\}/g, (_, token: string) => values[token] ?? '')
     .replace(/[\\/<>:"|?*\p{Cc}]/gu, '_')
     .replace(/\.{2,}/g, '_')
@@ -98,5 +100,5 @@ export function buildFilename(
     safe = `_${safe}`
   }
 
-  return `${safe.trimEnd().replace(/\.+$/, '')}.mp4`
+  return `${safe.trimEnd().replace(/\.+$/, '')}.${extension}`
 }

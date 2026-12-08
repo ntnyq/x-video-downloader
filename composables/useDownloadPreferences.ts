@@ -6,6 +6,7 @@ import {
   downloadButtonPositionSetting,
   filenameSetting,
   getDownloadPreferences,
+  gifDownloadFormatSetting,
   newUiSetting,
   qualitySetting,
   saveAsSetting,
@@ -52,6 +53,13 @@ export const useDownloadPreferences = createSharedComposable(() => {
         quality,
       })
     }),
+    gifDownloadFormatSetting.watch(gifDownloadFormat => {
+      changed.add('gifDownloadFormat')
+      preferences.value = normalizePreferences({
+        ...preferences.value,
+        gifDownloadFormat,
+      })
+    }),
     filenameSetting.watch(filenameTemplate => {
       changed.add('filenameTemplate')
       preferences.value = normalizePreferences({
@@ -81,6 +89,9 @@ export const useDownloadPreferences = createSharedComposable(() => {
         quality: changed.has('quality')
           ? preferences.value.quality
           : value.quality,
+        gifDownloadFormat: changed.has('gifDownloadFormat')
+          ? preferences.value.gifDownloadFormat
+          : value.gifDownloadFormat,
         filenameTemplate: changed.has('filenameTemplate')
           ? preferences.value.filenameTemplate
           : value.filenameTemplate,

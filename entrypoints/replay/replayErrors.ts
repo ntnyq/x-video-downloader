@@ -1,5 +1,10 @@
 import type { ReplayRenditionRetry } from '~/utils/replay/playlist'
 
+export {
+  BlobSaveCancelledError as ReplayCancelledError,
+  BlobSaveError as ReplaySaveError,
+} from '~/utils/download/blobSaveErrors'
+
 /**
  * Signals that another page already holds the replay task lock.
  */
@@ -15,24 +20,10 @@ export class ReplayFetchError extends Error {
 }
 
 /**
- * Signals that the browser could not complete the native download.
- */
-export class ReplaySaveError extends Error {
-  override name = 'ReplaySaveError'
-}
-
-/**
  * Signals that the replay assembly worker exceeded its idle deadline.
  */
 export class ReplayStalledError extends Error {
   override name = 'ReplayStalledError'
-}
-
-/**
- * Signals a user cancellation from the replay page or the native download.
- */
-export class ReplayCancelledError extends Error {
-  override name = 'ReplayCancelledError'
 }
 
 /**

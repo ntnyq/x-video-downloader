@@ -62,10 +62,15 @@ type DownloadDelta = { id: number; state?: { current: 'in_progress' } }
  * @returns Recorded download options and a helper for sending runtime messages.
  * @throws When the entrypoint cannot be loaded or requests an unexpected dependency.
  */
-function createBackground(shouldFail = false, isDevelopment = false) {
+function createBackground(
+  shouldFail = false,
+  isDevelopment = false,
+  gifDownloadFormat: 'gif' | 'mp4' = 'mp4',
+) {
   const calls: unknown[] = []
   const openedUrls: string[] = []
   const warnings: unknown[][] = []
+  const session = new Map<string, unknown>()
   let listener: Listener | undefined
   let installedListener:
     | ((details: InstalledDetails) => Promise<void>)
@@ -130,6 +135,7 @@ function createBackground(shouldFail = false, isDevelopment = false) {
       },
     },
     tabs: {
+      onRemoved: { addListener() {} },
       async query() {
         return [{ id: 7, url: 'https://x.com/home' }]
       },
@@ -153,6 +159,31 @@ function createBackground(shouldFail = false, isDevelopment = false) {
         }
 
         openedUrls.push(url)
+
+        return {
+          id: 8,
+        }
+      },
+      async update(_id: number, { url }: { url: string }) {
+        openedUrls.push(url)
+      },
+      async remove() {},
+    },
+    storage: {
+      session: {
+        async get(key: string) {
+          return {
+            [key]: session.get(key),
+          }
+        },
+        async set(items: Record<string, unknown>) {
+          for (const [key, value] of Object.entries(items)) {
+            session.set(key, value)
+          }
+        },
+        async remove(key: string) {
+          session.delete(key)
+        },
       },
     },
     commands: {
@@ -343,6 +374,7 @@ function createBackground(shouldFail = false, isDevelopment = false) {
               concurrency: 1,
               saveAs: false,
               filenameTemplate: 'X-{postId}-{index}',
+              gifDownloadFormat,
             }
           },
           concurrencySetting: { watch() {} },
@@ -606,6 +638,82 @@ test('background returns browser failures to the content script', async () => {
   assert.equal(
     JSON.stringify(result),
     JSON.stringify({ ok: false, error: 'USER_CANCELED' }),
+  )
+})
+
+test('keeps X animated GIF downloads on the native MP4 queue by default', async () => {
+  const background = createBackground()
+  const result = await background.send(
+    { ...request, kind: 'animated_gif' },
+    { id: 'test', url: popupUrl },
+  )
+
+  assert.equal(
+    JSON.stringify(result),
+    JSON.stringify({ ok: true, downloadId: 42 }),
+  )
+  assert.deepEqual(background.openedUrls, [])
+})
+
+test('groups X GIFs in one tab and queues ordinary and unclassified videos in input order', async () => {
+  const background = createBackground(false, false, 'gif')
+  const gif = { ...request, kind: 'animated_gif' }
+  const video = { ...request, postId: '456', kind: 'video' }
+  const nextGif = { ...gif, mediaIndex: 3 }
+  const unclassified = { ...request, postId: '789' }
+  const response = await background.send(
+    { type: 'download-videos', requests: [gif, video, nextGif, unclassified] },
+    { id: 'test', url: popupUrl },
+  )
+  const gifPage = 'chrome-extension://test/gif.html'
+
+  assert.deepEqual(background.openedUrls, ['about:blank', gifPage])
+  assert.equal(background.calls.length, 1)
+  assert.ok(isRecord(response) && Array.isArray(response['results']))
+  assert.equal(
+    JSON.stringify(
+      response['results'].map(entry => [
+        entry.mediaIndex,
+        entry.result.conversion ?? 'mp4',
+      ]),
+    ),
+    JSON.stringify([
+      [2, 'gif'],
+      [2, 'mp4'],
+      [3, 'gif'],
+      [2, 'mp4'],
+    ]),
+  )
+
+  const message = { type: 'get-gif-job' }
+  const wrongPage = await background.send(message, {
+    id: 'test',
+    url: popupUrl,
+    tab: { id: 8 },
+  })
+  const wrongTab = await background.send(message, {
+    id: 'test',
+    url: gifPage,
+    tab: { id: 9 },
+  })
+  const conversion = await background.send(message, {
+    id: 'test',
+    url: gifPage,
+    tab: { id: 8 },
+  })
+
+  assert.equal(isRecord(wrongPage) && wrongPage['error'], 'invalidSender')
+  assert.equal(isRecord(wrongTab) && wrongTab['job'], undefined)
+  assert.equal(
+    JSON.stringify(isRecord(conversion) && conversion['job']),
+    JSON.stringify({
+      requests: [
+        requests.normalizeDownloadRequest(gif),
+        requests.normalizeDownloadRequest(nextGif),
+      ],
+      filenameTemplate: 'X-{postId}-{index}',
+      saveAs: false,
+    }),
   )
 })
 
