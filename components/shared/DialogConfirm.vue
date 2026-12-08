@@ -26,6 +26,7 @@ interface Props {
   description: string
   /**
    * Disables confirmation while the request is pending.
+   * @default false
    */
   disabled?: boolean
   /**

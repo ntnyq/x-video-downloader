@@ -1,23 +1,62 @@
 import { normalizeMediaUrl } from '~/utils/video/variants'
 
+/**
+ * Maximum size of the MP4 input in bytes, enforced while reading the response.
+ */
 const MAX_SOURCE_BYTES = 32 * 1024 * 1024
+/**
+ * Maximum source video duration in seconds accepted by the converter.
+ */
 const MAX_DURATION_SECONDS = 60
+/**
+ * Maximum output width or height in pixels; shorter edges scale proportionally.
+ */
 const MAX_EDGE = 480
+/**
+ * Maximum number of samples encoded for one GIF, even for long sources.
+ */
 const MAX_FRAMES = 240
+/**
+ * Target time in centiseconds between sampled frames before applying the frame cap.
+ */
 const TARGET_FRAME_CS = 8
+/**
+ * Timeout in milliseconds for fetching the source or waiting for one media or worker event.
+ */
 const OPERATION_TIMEOUT_MS = 20_000
 
+/**
+ * Worker messages that append one frame or request the finalized GIF.
+ */
 export type GifEncoderRequest =
   | {
       type: 'frame'
+      /**
+       * Interleaved RGBA bytes transferred from the canvas to the worker.
+       */
       pixels: Uint8ClampedArray<ArrayBuffer>
+      /**
+       * Scaled frame width in pixels.
+       */
       width: number
+      /**
+       * Scaled frame height in pixels.
+       */
       height: number
+      /**
+       * Time in milliseconds to display this frame.
+       */
       delay: number
     }
   | { type: 'finish' }
 
-/** Fetches only a validated source without credentials, redirects, or an unbounded body. */
+/**
+ * Fetches only a validated source without credentials, redirects, or an unbounded body.
+ *
+ * @param url - Candidate HTTPS MP4 URL from the X animation request.
+ * @param signal - Cancels the request and response body read.
+ * @returns The bounded source bytes packaged as an MP4 blob.
+ */
 async function fetchSource(url: string, signal: AbortSignal) {
   const source = normalizeMediaUrl(url)
 
@@ -77,7 +116,15 @@ async function fetchSource(url: string, signal: AbortSignal) {
   }
 }
 
-/** Waits for a media or worker step and releases its listeners on every exit. */
+/**
+ * Waits for a media or worker step and releases its listeners on every exit.
+ *
+ * @param target - Media element or encoder worker that reports completion.
+ * @param name - Event that ends the step successfully.
+ * @param signal - Aborts the step and propagates the cancellation reason.
+ * @param start - Starts the step after its listeners are in place.
+ * @returns The successful completion event.
+ */
 function waitForStep(
   target: EventTarget,
   name: string,
@@ -124,7 +171,14 @@ function waitForStep(
   })
 }
 
-/** Decodes bounded, evenly spaced frames and encodes a looping GIF in a Worker. */
+/**
+ * Decodes bounded, evenly spaced frames and encodes a looping GIF in a Worker.
+ *
+ * @param url - Source MP4 for the X animation.
+ * @param signal - Cancels the input fetch and subsequent media or encoder steps.
+ * @param onProgress - Reports encoded and total frame counts, including zero before encoding starts.
+ * @returns The GIF blob and its scaled dimensions in pixels.
+ */
 export async function encodeGif(
   url: string,
   signal: AbortSignal,
@@ -177,7 +231,7 @@ export async function encodeGif(
 
     worker = encoder
 
-    // Round cumulative frame boundaries so GIF's centisecond delays preserve the source duration.
+    // Round cumulative boundaries to preserve the total duration, with a 2-centisecond minimum.
     const duration = Math.max(2, Math.round(video.duration * 100))
     const frames = Math.min(MAX_FRAMES, Math.ceil(duration / TARGET_FRAME_CS))
 
@@ -187,6 +241,7 @@ export async function encodeGif(
       const start = Math.round((duration * index) / frames)
       const end = Math.round((duration * (index + 1)) / frames)
 
+      // loadeddata supplied the first frame. Seeking the same time may emit no event.
       if (index) {
         await waitForStep(video, 'seeked', signal, () => {
           video.currentTime = start / 100
@@ -204,6 +259,7 @@ export async function encodeGif(
       }
 
       await waitForStep(encoder, 'message', signal, () => {
+        // Transfer pixels to the worker and wait for its acknowledgment before sampling again.
         encoder.postMessage(frame, [pixels.buffer])
       })
       onProgress(index + 1, frames)

@@ -34,8 +34,19 @@ export interface ReplayTrack {
    * Absolute media segment URLs in playback order.
    */
   segments: string[]
-  /** Wall-clock starts and durations for independently decodable TS segments. */
-  transportTimeline?: { start: number; duration: number }[]
+  /**
+   * Wall-clock starts and durations for independently decodable TS segments.
+   */
+  transportTimeline?: {
+    /**
+     * Wall-clock segment start in milliseconds since the Unix epoch.
+     */
+    start: number
+    /**
+     * Segment duration in seconds from the playlist's EXTINF tag.
+     */
+    duration: number
+  }[]
 }
 
 /**
@@ -112,7 +123,13 @@ interface AudioRendition {
   url?: string
 }
 
-/** Decodes an HLS playlist, reporting invalid UTF-8 as an unsupported format. */
+/**
+ * Decodes an HLS playlist, reporting invalid UTF-8 as an unsupported format.
+ *
+ * @param bytes - Playlist response bytes.
+ * @returns The decoded playlist text.
+ * @throws {ReplayFormatError} When the payload is invalid UTF-8.
+ */
 export function decodeReplayPlaylist(bytes: Uint8Array<ArrayBuffer>) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)

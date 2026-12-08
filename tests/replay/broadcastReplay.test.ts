@@ -1,38 +1,52 @@
-import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
-import { test } from 'node:test'
+import { expect, test } from 'vitest'
 import {
   createBroadcastCapture,
   normalizeBroadcastReplay,
-} from '../utils/replay/broadcast'
+} from '../../utils/replay/broadcast'
 import {
   ReplayFormatError,
   ReplayLimitError,
   ReplayStorageError,
   ReplayUnfinishedError,
-} from '../utils/replay/errors'
-import { validateReplayMp4Output } from '../utils/replay/mp4'
+} from '../../utils/replay/errors'
+import { validateReplayMp4Output } from '../../utils/replay/mp4'
 import {
   alignReplayTransportSegments,
   decodeReplayPlaylist,
   MAX_REPLAY_SEGMENTS,
   parseReplayTrack,
   selectReplayVariant,
-} from '../utils/replay/playlist'
+} from '../../utils/replay/playlist'
 import {
   getReplayStorageBudget,
   isReplayQuotaError,
-} from '../utils/replay/storage'
-import { validateReplayTransportSegment } from '../utils/replay/transport'
-import { extractBroadcastIdFromUrl } from '../utils/video/identity'
-import { extractVideoPosts } from '../utils/video/posts'
-import { normalizeMediaUrl } from '../utils/video/variants'
-import type { BroadcastReplay } from '../utils/replay/broadcast'
+} from '../../utils/replay/storage'
+import { validateReplayTransportSegment } from '../../utils/replay/transport'
+import { extractBroadcastIdFromUrl } from '../../utils/video/identity'
+import { extractVideoPosts } from '../../utils/video/posts'
+import { normalizeMediaUrl } from '../../utils/video/variants'
+import type { BroadcastReplay } from '../../utils/replay/broadcast'
 
+/**
+ * Broadcast identifier shared by the metadata and replay fixtures.
+ */
 const id = '2POrzNVOKzVLpg'
+/**
+ * Observed GraphQL request fixture carrying broadcast metadata.
+ */
 const metadataUrl = 'https://x.com/i/api/graphql/example/BroadcastQuery'
+/**
+ * Observed playback status URL paired with the broadcast's media key.
+ */
 const streamUrl = 'https://x.com/i/api/1.1/live_video_stream/status/28_123'
+/**
+ * Replay master URL on an allowed media host.
+ */
 const playlist = 'https://video.twimg.com/replay/master.m3u8?source=example'
+/**
+ * Finished broadcast fixture marked as available for replay.
+ */
 const broadcast = {
   broadcast_id: id,
   media_key: '28_123',
@@ -42,12 +56,10 @@ const broadcast = {
 }
 
 test('reports malformed UTF-8 playlists as unsupported replay data', () => {
-  assert.equal(
-    decodeReplayPlaylist(new TextEncoder().encode('#EXTM3U\n')),
+  expect(decodeReplayPlaylist(new TextEncoder().encode('#EXTM3U\n'))).toBe(
     '#EXTM3U\n',
   )
-  assert.throws(
-    () => decodeReplayPlaylist(Uint8Array.of(0xff)),
+  expect(() => decodeReplayPlaylist(Uint8Array.of(0xff))).toThrow(
     ReplayFormatError,
   )
 })
@@ -80,22 +92,18 @@ test('requires AAC in a replay output when the playlist declares audio', async (
 
   await validateReplayMp4Output(output('avc3', 'mp4a'), true)
   await validateReplayMp4Output(output('avc1'), false)
-  await assert.rejects(
-    validateReplayMp4Output(output('avc1'), true),
+  await expect(validateReplayMp4Output(output('avc1'), true)).rejects.toThrow(
     ReplayFormatError,
   )
-  await assert.rejects(
+  await expect(
     validateReplayMp4Output(output('avc1', 'ac-3'), true),
+  ).rejects.toThrow(ReplayFormatError)
+  await expect(validateReplayMp4Output(output('mp4a'), true)).rejects.toThrow(
     ReplayFormatError,
   )
-  await assert.rejects(
-    validateReplayMp4Output(output('mp4a'), true),
-    ReplayFormatError,
-  )
-  await assert.rejects(
+  await expect(
     validateReplayMp4Output(output('avc1').slice(0, 20), false),
-    ReplayFormatError,
-  )
+  ).rejects.toThrow(ReplayFormatError)
 })
 
 test('joins completed broadcasts and their captured source in either response order', () => {
@@ -114,8 +122,8 @@ test('joins completed broadcasts and their captured source in either response or
       handleResponse(url, data)
     }
 
-    assert.equal(replays.length, 1)
-    assert.deepEqual(replays[0], {
+    expect(replays.length).toBe(1)
+    expect(replays[0]).toStrictEqual({
       post: {
         id: `broadcast-${id}`,
         broadcastId: id,
@@ -124,7 +132,7 @@ test('joins completed broadcasts and their captured source in either response or
       },
       playlist,
     })
-    assert.equal(normalizeBroadcastReplay(replays[0])?.playlist, playlist)
+    expect(normalizeBroadcastReplay(replays[0])?.playlist).toBe(playlist)
   }
 })
 
@@ -138,7 +146,7 @@ test('ignores live, unrelated, and off-domain playback sources', () => {
     data: { broadcast: { ...broadcast, state: 'RUNNING' } },
   })
   handleResponse(streamUrl, { source: { location: playlist } })
-  assert.equal(replays.length, 0)
+  expect(replays.length).toBe(0)
 
   handleResponse(metadataUrl, {
     data: { broadcast: { ...broadcast, media_key: '28_456' } },
@@ -146,7 +154,7 @@ test('ignores live, unrelated, and off-domain playback sources', () => {
   handleResponse('https://x.com/i/api/1.1/live_video_stream/status/28_456', {
     source: { location: 'https://video.twimg.com.example.com/replay.m3u8' },
   })
-  assert.equal(replays.length, 0)
+  expect(replays.length).toBe(0)
 })
 
 test('associates a timeline broadcast card with the same ID used on its standalone page', () => {
@@ -164,7 +172,7 @@ test('associates a timeline broadcast card with the same ID used on its standalo
     },
   })
 
-  assert.deepEqual(posts, [
+  expect(posts).toStrictEqual([
     {
       id: '123',
       text: 'Replay',
@@ -174,10 +182,9 @@ test('associates a timeline broadcast card with the same ID used on its standalo
       relatedBroadcastId: extractBroadcastIdFromUrl(url),
     },
   ])
-  assert.equal(
+  expect(
     extractBroadcastIdFromUrl(`https://example.org/i/broadcasts/${id}`),
-    undefined,
-  )
+  ).toBeUndefined()
 })
 
 test('honors the selected quality and resolves the default audio rendition', () => {
@@ -194,29 +201,25 @@ alternate-codec.m3u8
   const full = selectReplayVariant(master, playlist, 'highest')
   const capped = selectReplayVariant(master, playlist, '720p')
 
-  assert.equal(full?.height, 1920)
-  assert.equal(capped?.videoUrl, 'https://video.twimg.com/replay/mid.m3u8')
-  assert.equal(capped?.audioUrl, 'https://video.twimg.com/replay/main.m3u8')
-  assert.equal(capped?.audioRequired, true)
-  assert.equal(selectReplayVariant(master, playlist, 'smallest')?.width, 720)
-  assert.throws(
-    () =>
-      selectReplayVariant(
-        master.replace('DEFAULT=YES', 'DEFAULT=NO'),
-        playlist,
-        'highest',
-      ),
-    ReplayFormatError,
-  )
-  assert.throws(
-    () =>
-      selectReplayVariant(
-        master.replace('large.m3u8', '//example.com/large.m3u8'),
-        playlist,
-        'highest',
-      ),
-    ReplayFormatError,
-  )
+  expect(full?.height).toBe(1920)
+  expect(capped?.videoUrl).toBe('https://video.twimg.com/replay/mid.m3u8')
+  expect(capped?.audioUrl).toBe('https://video.twimg.com/replay/main.m3u8')
+  expect(capped?.audioRequired).toBe(true)
+  expect(selectReplayVariant(master, playlist, 'smallest')?.width).toBe(720)
+  expect(() =>
+    selectReplayVariant(
+      master.replace('DEFAULT=YES', 'DEFAULT=NO'),
+      playlist,
+      'highest',
+    ),
+  ).toThrow(ReplayFormatError)
+  expect(() =>
+    selectReplayVariant(
+      master.replace('large.m3u8', '//example.com/large.m3u8'),
+      playlist,
+      'highest',
+    ),
+  ).toThrow(ReplayFormatError)
 })
 
 test('retries another rendition in preference order without revisiting failed renditions', () => {
@@ -233,11 +236,11 @@ small.m3u8
 `
   const first = selectReplayVariant(master, playlist, 'smallest')
 
-  assert.equal(first?.videoUrl, new URL('small.m3u8', playlist).href)
-  assert.deepEqual(first?.segmentPlaylistUrls, [
+  expect(first?.videoUrl).toBe(new URL('small.m3u8', playlist).href)
+  expect(first?.segmentPlaylistUrls).toStrictEqual([
     new URL('large.m3u8', playlist).href,
   ])
-  assert.deepEqual(first?.retry?.rendition, {
+  expect(first?.retry?.rendition).toStrictEqual({
     width: 568,
     height: 320,
     bitrate: 600000,
@@ -245,23 +248,21 @@ small.m3u8
 
   const second = selectReplayVariant(master, playlist, 'smallest', first?.retry)
 
-  assert.equal(second?.videoUrl, new URL('medium.m3u8', playlist).href)
-  assert.equal(second?.audioUrl, new URL('fallback-audio.m3u8', playlist).href)
+  expect(second?.videoUrl).toBe(new URL('medium.m3u8', playlist).href)
+  expect(second?.audioUrl).toBe(new URL('fallback-audio.m3u8', playlist).href)
 
   const third = selectReplayVariant(master, playlist, 'smallest', second?.retry)
 
-  assert.equal(third?.videoUrl, new URL('large.m3u8', playlist).href)
-  assert.equal(third?.retry, undefined)
-  assert.throws(
-    () =>
-      selectReplayVariant(
-        master.replace('medium.m3u8', 'updated.m3u8'),
-        playlist,
-        'smallest',
-        first?.retry,
-      ),
-    ReplayFormatError,
-  )
+  expect(third?.videoUrl).toBe(new URL('large.m3u8', playlist).href)
+  expect(third?.retry).toBeUndefined()
+  expect(() =>
+    selectReplayVariant(
+      master.replace('medium.m3u8', 'updated.m3u8'),
+      playlist,
+      'smallest',
+      first?.retry,
+    ),
+  ).toThrow(ReplayFormatError)
 })
 
 test('chooses a playable quality when the preferred rendition has no usable audio group', () => {
@@ -274,8 +275,8 @@ playable.m3u8
 
   const selected = selectReplayVariant(master, playlist, 'highest')
 
-  assert.equal(selected?.videoUrl, new URL('playable.m3u8', playlist).href)
-  assert.equal(selected?.retry, undefined)
+  expect(selected?.videoUrl).toBe(new URL('playable.m3u8', playlist).href)
+  expect(selected?.retry).toBeUndefined()
 })
 
 test('rejects truncated or misaligned transport packets before conversion', () => {
@@ -283,13 +284,11 @@ test('rejects truncated or misaligned transport packets before conversion', () =
 
   complete[0] = 0x47
   complete[188] = 0x47
-  assert.doesNotThrow(() => validateReplayTransportSegment(complete))
-  assert.throws(
-    () => validateReplayTransportSegment(complete.subarray(0, 375)),
-    ReplayFormatError,
-  )
-  assert.throws(
-    () => validateReplayTransportSegment(new Uint8Array(188)),
+  expect(() => validateReplayTransportSegment(complete)).not.toThrow()
+  expect(() =>
+    validateReplayTransportSegment(complete.subarray(0, 375)),
+  ).toThrow(ReplayFormatError)
+  expect(() => validateReplayTransportSegment(new Uint8Array(188))).toThrow(
     ReplayFormatError,
   )
 })
@@ -310,11 +309,10 @@ two.ts
     .replace('two.ts', 'backup.ts')
   const primary = parseReplayTrack(track, playlist)
 
-  assert.deepEqual(
+  expect(
     alignReplayTransportSegments(primary, parseReplayTrack(backup, playlist)),
-    [undefined, new URL('backup.ts', playlist).href],
-  )
-  assert.deepEqual(
+  ).toStrictEqual([undefined, new URL('backup.ts', playlist).href])
+  expect(
     alignReplayTransportSegments(
       primary,
       parseReplayTrack(
@@ -325,9 +323,8 @@ two.ts
         playlist,
       ),
     ),
-    [undefined, new URL('backup.ts', playlist).href],
-  )
-  assert.equal(
+  ).toStrictEqual([undefined, new URL('backup.ts', playlist).href])
+  expect(
     alignReplayTransportSegments(
       primary,
       parseReplayTrack(
@@ -335,10 +332,12 @@ two.ts
         playlist,
       ),
     ),
-    undefined,
-  )
+  ).toBeUndefined()
 })
 
+/**
+ * Final fragmented MP4 playlist with one initialization segment and two media segments.
+ */
 const media = `#EXTM3U
 #EXT-X-PLAYLIST-TYPE:VOD
 #EXT-X-TARGETDURATION:2
@@ -351,8 +350,8 @@ parts/0002.m4s
 `
 
 test('keeps initialization and media segments in playlist order', () => {
-  assert.equal(selectReplayVariant(media, playlist, 'highest'), undefined)
-  assert.deepEqual(parseReplayTrack(media, playlist), {
+  expect(selectReplayVariant(media, playlist, 'highest')).toBeUndefined()
+  expect(parseReplayTrack(media, playlist)).toStrictEqual({
     init: 'https://video.twimg.com/replay/init.mp4?key=example',
     segments: [
       'https://video.twimg.com/replay/parts/0001.m4s',
@@ -362,14 +361,12 @@ test('keeps initialization and media segments in playlist order', () => {
 })
 
 test('rejects unfinished and unsupported media playlists', () => {
-  assert.throws(
-    () => parseReplayTrack(media.replace('#EXT-X-ENDLIST', ''), playlist),
-    ReplayUnfinishedError,
-  )
-  assert.throws(
-    () => parseReplayTrack(media.replace('TYPE:VOD', 'TYPE:EVENT'), playlist),
-    ReplayUnfinishedError,
-  )
+  expect(() =>
+    parseReplayTrack(media.replace('#EXT-X-ENDLIST', ''), playlist),
+  ).toThrow(ReplayUnfinishedError)
+  expect(() =>
+    parseReplayTrack(media.replace('TYPE:VOD', 'TYPE:EVENT'), playlist),
+  ).toThrow(ReplayUnfinishedError)
 
   for (const invalid of [
     media.replace('parts/0001.m4s', '//example.com/video.m4s'),
@@ -384,7 +381,7 @@ test('rejects unfinished and unsupported media playlists', () => {
     media.replace('#EXTINF:2,', '#EXT-X-BYTERANGE:1000@0\n#EXTINF:2,'),
     media.replace('#EXTINF:1.5,', '#EXT-X-MAP:URI="second.mp4"\n#EXTINF:1.5,'),
   ]) {
-    assert.throws(() => parseReplayTrack(invalid, playlist), ReplayFormatError)
+    expect(() => parseReplayTrack(invalid, playlist)).toThrow(ReplayFormatError)
   }
 })
 
@@ -401,11 +398,10 @@ part-${index}.m4s`,
       '#EXT-X-ENDLIST',
     ].join('\n')
 
-  assert.equal(parseReplayTrack(track(2160), playlist).segments.length, 2160)
-  assert.throws(
-    () => parseReplayTrack(track(MAX_REPLAY_SEGMENTS + 1), playlist),
-    ReplayLimitError,
-  )
+  expect(parseReplayTrack(track(2160), playlist).segments.length).toBe(2160)
+  expect(() =>
+    parseReplayTrack(track(MAX_REPLAY_SEGMENTS + 1), playlist),
+  ).toThrow(ReplayLimitError)
 })
 
 test('selects and parses the finished Periscope transport stream layout', () => {
@@ -432,41 +428,36 @@ test('selects and parses the finished Periscope transport stream layout', () => 
     '#EXT-X-ENDLIST',
   ].join('\n')
 
-  assert.equal(selectReplayVariant(master, url, 'highest')?.videoUrl, videoUrl)
-  assert.equal(selectReplayVariant(master, url, '480p')?.height, 480)
-  assert.equal(selectReplayVariant(master, url, '360p')?.height, 320)
-  assert.deepEqual(parseReplayTrack(media, videoUrl), {
+  expect(selectReplayVariant(master, url, 'highest')?.videoUrl).toBe(videoUrl)
+  expect(selectReplayVariant(master, url, '480p')?.height).toBe(480)
+  expect(selectReplayVariant(master, url, '360p')?.height).toBe(320)
+  expect(parseReplayTrack(media, videoUrl)).toStrictEqual({
     segments: [
       'https://prod-fastly-p.video.pscp.tv/replay/one.ts',
       'https://prod-fastly-p.video.pscp.tv/replay/two.ts',
     ],
   })
-  assert.throws(
-    () =>
-      parseReplayTrack(
-        media.replace('two.ts', 'https://video.twimg.com/two.ts'),
-        videoUrl,
-      ),
-    ReplayFormatError,
-  )
-  assert.equal(
+  expect(() =>
+    parseReplayTrack(
+      media.replace('two.ts', 'https://video.twimg.com/two.ts'),
+      videoUrl,
+    ),
+  ).toThrow(ReplayFormatError)
+  expect(
     normalizeMediaUrl('https://prod-fastly-p.video.pscp.tv/replay/file.mp4'),
-    undefined,
-  )
+  ).toBeUndefined()
 })
 
 test('uses the remaining browser quota to budget input and assembly separately', () => {
   const gib = 1024 ** 3
 
-  assert.equal(getReplayStorageBudget({ quota: 8 * gib, usage: 4 * gib }), gib)
-  assert.equal(
-    getReplayStorageBudget({ quota: 8 * gib, usage: 5 * gib }, true),
+  expect(getReplayStorageBudget({ quota: 8 * gib, usage: 4 * gib })).toBe(gib)
+  expect(getReplayStorageBudget({ quota: 8 * gib, usage: 5 * gib }, true)).toBe(
     gib,
   )
-  assert.equal(getReplayStorageBudget({ quota: 5 * gib, usage: 6 * gib }), 0)
-  assert.throws(() => getReplayStorageBudget({ quota: 0 }), ReplayStorageError)
-  assert.throws(
-    () => getReplayStorageBudget({ quota: Infinity, usage: 0 }),
+  expect(getReplayStorageBudget({ quota: 5 * gib, usage: 6 * gib })).toBe(0)
+  expect(() => getReplayStorageBudget({ quota: 0 })).toThrow(ReplayStorageError)
+  expect(() => getReplayStorageBudget({ quota: Infinity, usage: 0 })).toThrow(
     ReplayStorageError,
   )
 })
@@ -477,15 +468,13 @@ test('recognizes quota failures from the browser and media worker', () => {
     name: 'QuotaExceededError',
   })
 
-  assert.equal(isReplayQuotaError(quota), true)
-  assert.equal(
+  expect(isReplayQuotaError(quota)).toBe(true)
+  expect(
     isReplayQuotaError(
       new AggregateError([workerQuota], 'Worker cleanup failed'),
     ),
-    true,
-  )
-  assert.equal(
-    isReplayQuotaError(new DOMException('Aborted', 'AbortError')),
+  ).toBe(true)
+  expect(isReplayQuotaError(new DOMException('Aborted', 'AbortError'))).toBe(
     false,
   )
 })

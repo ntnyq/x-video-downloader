@@ -1,24 +1,24 @@
-import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { test } from 'node:test'
-import { runInNewContext } from 'node:vm'
-import * as utils from '@ntnyq/utils'
-import ts from 'typescript'
-import { createDownloadManager } from '../entrypoints/background/downloadManager'
-import * as requests from '../utils/download/requests'
-import * as sender from '../utils/extension/sender'
-import { isRecord } from '../utils/isRecord'
-import * as broadcast from '../utils/replay/broadcast'
-import * as identity from '../utils/video/identity'
-import * as variants from '../utils/video/variants'
+import { expect, test, vi } from 'vitest'
+import * as requests from '../../utils/download/requests'
+import { isRecord } from '../../utils/isRecord'
+import { defineBackground } from '../helpers/wxt'
 
+/**
+ * Representative video request with a large post ID kept as a string.
+ */
 const request = {
   type: 'download-video',
   postId: '2105974296740811141',
   mediaIndex: 2,
   url: 'https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/sample.mp4',
 }
+/**
+ * Mock extension URL used to identify popup-originated requests.
+ */
 const popupUrl = 'chrome-extension://test/popup.html'
+/**
+ * Captured replay returned by the simulated X content script.
+ */
 const replay = {
   post: {
     id: 'broadcast-replay123',
@@ -29,6 +29,9 @@ const replay = {
   playlist: 'https://video.twimg.com/replay/source.m3u8',
 }
 
+/**
+ * Sender metadata supplied to the background listener in tests.
+ */
 type Sender = {
   /**
    * Extension identifier supplied to the simulated message listener.
@@ -43,15 +46,24 @@ type Sender = {
    */
   tab?: object
 }
+/**
+ * Background message listener signature exercised by the mock runtime.
+ */
 type Listener = (
   message: unknown,
   sender: Sender,
   respond: (value: unknown) => void,
 ) => unknown
+/**
+ * Installation event fields needed to exercise welcome and upgrade navigation.
+ */
 type InstalledDetails = {
   reason: string
   previousVersion?: string
 }
+/**
+ * Minimal native download event used to signal that a transfer resumed.
+ */
 type DownloadDelta = { id: number; state?: { current: 'in_progress' } }
 
 /**
@@ -59,10 +71,11 @@ type DownloadDelta = { id: number; state?: { current: 'in_progress' } }
  *
  * @param shouldFail - Whether native download attempts should simulate user cancellation.
  * @param isDevelopment - Whether the background is running in WXT development mode.
+ * @param gifDownloadFormat - Stored output format supplied by the simulated settings reader.
  * @returns Recorded download options and a helper for sending runtime messages.
  * @throws When the entrypoint cannot be loaded or requests an unexpected dependency.
  */
-function createBackground(
+async function createBackground(
   shouldFail = false,
   isDevelopment = false,
   gifDownloadFormat: 'gif' | 'mp4' = 'mp4',
@@ -273,143 +286,43 @@ function createBackground(
       },
     },
   }
-  const exports: {
-    /**
-     * Transpiled background initializer exposed by the VM module.
-     */
-    default?: () => void
-  } = {}
-  const source = readFileSync(
-    new URL('../entrypoints/background/index.ts', import.meta.url),
-    'utf8',
-  )
-  const compiled = ts.transpileModule(
-    source.replaceAll('import.meta.env.DEV', () => String(isDevelopment)),
-    {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
+
+  vi.resetModules()
+  vi.stubEnv('DEV', isDevelopment)
+  using _imports = vi.doMock('#imports', () => ({
+    browser,
+    defineBackground,
+  }))
+  using _logger = vi.doMock('../../utils/logger', () => ({
+    logger: {
+      withTag() {
+        return {
+          warn: (...args: unknown[]) => warnings.push(args),
+        }
       },
     },
-  ).outputText
-
-  runInNewContext(compiled, {
-    exports,
-    Error,
-    structuredClone,
-    /**
-     * Resolves the background entrypoint's dependencies to controlled test adapters.
-     *
-     * @param id - Module identifier requested by the transpiled entrypoint.
-     * @returns The matching browser, storage, or application module.
-     * @throws When the entrypoint imports an unexpected module.
-     */
-    require(id: string) {
-      if (id === '@ntnyq/utils') {
-        return utils
-      }
-
-      if (id === '~/utils/logger') {
+  }))
+  using _preferences = vi.doMock(
+    '../../utils/storage/downloadPreferences',
+    () => ({
+      async getDownloadPreferences() {
         return {
-          logger: {
-            withTag() {
-              return {
-                warn(...args: unknown[]) {
-                  warnings.push(args)
-                },
-              }
-            },
-          },
+          concurrency: 1,
+          saveAs: false,
+          filenameTemplate: 'X-{postId}-{index}',
+          gifDownloadFormat,
         }
-      }
+      },
+      concurrencySetting: { watch() {} },
+    }),
+  )
+  using _records = vi.doMock('../../utils/storage/downloadRecords', () => ({
+    downloadRecords: { getValue: async () => [], setValue: async () => {} },
+  }))
 
-      if (id === '#imports') {
-        return {
-          browser,
-          /**
-           * Preserves the background initializer for explicit execution by the harness.
-           *
-           * @param main - Initializer provided by the transpiled entrypoint.
-           * @returns The unchanged initializer.
-           */
-          defineBackground: (main: unknown) => main,
-        }
-      }
+  const { default: background } = await import('../../entrypoints/background')
 
-      if (id === '~/utils/download/requests') {
-        return requests
-      }
-
-      if (id === '~/utils/extension/sender') {
-        return sender
-      }
-
-      if (id === '~/utils/replay/broadcast') {
-        return broadcast
-      }
-
-      if (id === '~/utils/isRecord') {
-        return {
-          isRecord,
-        }
-      }
-
-      if (id === '~/utils/video/identity') {
-        return identity
-      }
-
-      if (id === '~/utils/video/variants') {
-        return variants
-      }
-
-      if (id === '~/utils/storage/downloadPreferences') {
-        return {
-          /**
-           * Supplies deterministic filename and save-dialog preferences for assertions.
-           *
-           * @returns Preferences disabling save dialogs and using post ID and media index in filenames.
-           */
-          async getDownloadPreferences() {
-            return {
-              concurrency: 1,
-              saveAs: false,
-              filenameTemplate: 'X-{postId}-{index}',
-              gifDownloadFormat,
-            }
-          },
-          concurrencySetting: { watch() {} },
-        }
-      }
-
-      if (id === '~/utils/storage/downloadRecords') {
-        return {
-          downloadRecords: {
-            /**
-             * Starts the fixture with no persisted download records.
-             *
-             * @returns An empty record array.
-             */
-            getValue: async () => [],
-            /**
-             * Accepts record writes without persisting them across test harnesses.
-             *
-             * @returns A resolved storage-write promise.
-             */
-            setValue: async () => {},
-          },
-        }
-      }
-
-      if (id === './downloadManager') {
-        return {
-          createDownloadManager,
-        }
-      }
-
-      throw new Error(id)
-    },
-  })
-  exports.default?.()
+  background.main()
 
   /**
    * Delivers a message to the captured runtime listener and waits for its response.
@@ -444,7 +357,7 @@ function createBackground(
 }
 
 test('rejects controls when a stored native ID belongs to another browser download', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const sender = { id: 'test', url: popupUrl }
 
   await background.send(request, sender)
@@ -457,12 +370,12 @@ test('rejects controls when a stored native ID belongs to another browser downlo
     sender,
   )
 
-  assert.equal(isRecord(result) && result['error'], 'finishedDownload')
-  assert.equal(item.state, 'in_progress')
+  expect(isRecord(result) && result['error']).toBe('finishedDownload')
+  expect(item.state).toBe('in_progress')
 })
 
-test('waits for Firefox resume to start without waiting for transfer completion', async t => {
-  const background = createBackground()
+test('waits for Firefox resume to start without waiting for transfer completion', async () => {
+  const background = await createBackground()
   const sender = { id: 'test', url: popupUrl }
   const requested = Promise.withResolvers<void>()
   const completed = Promise.withResolvers<void>()
@@ -474,11 +387,13 @@ test('waits for Firefox resume to start without waiting for transfer completion'
   item.paused = true
   item.state = 'interrupted'
   item.error = 'USER_CANCELED'
-  const resume = t.mock.method(background.browser.downloads, 'resume', () => {
-    requested.resolve()
+  const resume = vi
+    .spyOn(background.browser.downloads, 'resume')
+    .mockImplementation(() => {
+      requested.resolve()
 
-    return completed.promise
-  })
+      return completed.promise
+    })
 
   const response = background.send(
     { type: 'download-action', downloadId: 42, action: 'resume' },
@@ -486,7 +401,7 @@ test('waits for Firefox resume to start without waiting for transfer completion'
   )
 
   await Promise.race([requested.promise, response])
-  assert.equal(resume.mock.callCount(), 1)
+  expect(resume).toHaveBeenCalledTimes(1)
   item.state = 'in_progress'
   item.paused = false
   delete item.error
@@ -495,14 +410,14 @@ test('waits for Firefox resume to start without waiting for transfer completion'
   try {
     const result = await response
 
-    assert.equal(isRecord(result) && result['ok'], true)
+    expect(isRecord(result) && result['ok']).toBe(true)
   } finally {
     completed.resolve()
   }
 })
 
 test('opens a replay task only for an ID captured on the source tab', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const sender = { id: 'test', url: 'https://x.com/home', tab: { id: 7 } }
   const kind = 'open-broadcast-replay-v1'
 
@@ -514,30 +429,30 @@ test('opens a replay task only for an ID captured on the source tab', async () =
     { type: kind, broadcastId: 'replay123' },
     { ...sender, id: 'other' },
   )
-  assert.deepEqual(background.openedUrls, [])
+  expect(background.openedUrls).toStrictEqual([])
 
   await background.send({ type: kind, broadcastId: 'replay123' }, sender)
-  assert.deepEqual(background.openedUrls, [
+  expect(background.openedUrls).toStrictEqual([
     'chrome-extension://test/replay.html#7/replay123',
   ])
-  assert.deepEqual(background.calls, [])
+  expect(background.calls).toStrictEqual([])
 })
 
 test('a popup hosted in a tab still opens the replay from the active X tab', async () => {
-  const background = createBackground()
+  const background = await createBackground()
 
   await background.send(
     { type: 'open-broadcast-replay-v1', broadcastId: 'replay123' },
     { id: 'test', url: popupUrl, tab: { id: 8 } },
   )
 
-  assert.deepEqual(background.openedUrls, [
+  expect(background.openedUrls).toStrictEqual([
     'chrome-extension://test/replay.html#7/replay123',
   ])
 })
 
 test('returns captured playlist data only to the matching extension task page', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const type = 'get-broadcast-replay-v1'
 
   const unauthorized = await background.send(
@@ -545,7 +460,7 @@ test('returns captured playlist data only to the matching extension task page', 
     { id: 'test', url: popupUrl },
   )
 
-  assert.equal(isRecord(unauthorized) && unauthorized['ok'], false)
+  expect(isRecord(unauthorized) && unauthorized['ok']).toBe(false)
 
   const result = await background.send(
     { type, broadcastId: 'other' },
@@ -555,69 +470,66 @@ test('returns captured playlist data only to the matching extension task page', 
     },
   )
 
-  assert.equal(isRecord(result) && result['ok'], true)
-  assert.deepEqual(isRecord(result) && result['replay'], replay)
+  expect(isRecord(result) && result['ok']).toBe(true)
+  expect(isRecord(result) && result['replay']).toStrictEqual(replay)
 })
 
 test('first installation opens the welcome page only', async () => {
-  const background = createBackground()
+  const background = await createBackground()
 
   await background.installed({ reason: 'install' })
-  assert.deepEqual(background.openedUrls, [
+  expect(background.openedUrls).toStrictEqual([
     'chrome-extension://test/welcome.html',
   ])
 })
 
 test('version updates open the bundled changelog, including skipped releases', async () => {
   for (const previousVersion of ['0.0.1', '0.0.2', undefined]) {
-    const background = createBackground()
+    const background = await createBackground()
 
     await background.installed({ reason: 'update', previousVersion })
-    assert.deepEqual(background.openedUrls, [
+    expect(background.openedUrls).toStrictEqual([
       'chrome-extension://test/changelog.html',
     ])
   }
 })
 
 test('same-version reloads, browser updates and development updates do not open release notes', async () => {
-  const background = createBackground()
+  const background = await createBackground()
 
   await background.installed({ reason: 'update', previousVersion: '0.0.3' })
   await background.installed({ reason: 'chrome_update' })
   await background.installed({ reason: 'shared_module_update' })
-  assert.deepEqual(background.openedUrls, [])
+  expect(background.openedUrls).toStrictEqual([])
 
-  const development = createBackground(false, true)
+  const development = await createBackground(false, true)
 
   await development.installed({ reason: 'update', previousVersion: '0.0.2' })
-  assert.deepEqual(development.openedUrls, [])
+  expect(development.openedUrls).toStrictEqual([])
 })
 
 test('failed introduction tabs are logged without rejecting the installation listener', async () => {
   for (const reason of ['install', 'update']) {
-    const background = createBackground(true)
+    const background = await createBackground(true)
 
     await background.installed({ reason, previousVersion: '0.0.2' })
-    assert.deepEqual(background.openedUrls, [])
-    assert.equal(background.warnings.length, 1)
-    assert.equal(
-      background.warnings[0]?.[0],
+    expect(background.openedUrls).toStrictEqual([])
+    expect(background.warnings.length).toBe(1)
+    expect(background.warnings[0]?.[0]).toBe(
       'Could not open the extension introduction page',
     )
-    assert.equal(String(background.warnings[0]?.[1]), 'Error: TAB_FAILED')
+    expect(String(background.warnings[0]?.[1])).toBe('Error: TAB_FAILED')
   }
 })
 
 test('background starts downloads with chosen quality, stable filename and saved preference', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const result = await background.send(request, { id: 'test', url: popupUrl })
 
-  assert.equal(
-    JSON.stringify(result),
+  expect(JSON.stringify(result)).toBe(
     JSON.stringify({ ok: true, downloadId: 42 }),
   )
-  assert.equal(
-    JSON.stringify(background.calls[0]),
+  expect(JSON.stringify(background.calls[0])).toBe(
     JSON.stringify({
       url: request.url,
       filename: 'X-2105974296740811141-2.mp4',
@@ -628,35 +540,33 @@ test('background starts downloads with chosen quality, stable filename and saved
 })
 
 test('background returns browser failures to the content script', async () => {
-  const background = createBackground(true)
+  const background = await createBackground(true)
   const result = await background.send(request, {
     id: 'test',
     url: 'https://x.com/home',
     tab: {},
   })
 
-  assert.equal(
-    JSON.stringify(result),
+  expect(JSON.stringify(result)).toBe(
     JSON.stringify({ ok: false, error: 'USER_CANCELED' }),
   )
 })
 
 test('keeps X animated GIF downloads on the native MP4 queue by default', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const result = await background.send(
     { ...request, kind: 'animated_gif' },
     { id: 'test', url: popupUrl },
   )
 
-  assert.equal(
-    JSON.stringify(result),
+  expect(JSON.stringify(result)).toBe(
     JSON.stringify({ ok: true, downloadId: 42 }),
   )
-  assert.deepEqual(background.openedUrls, [])
+  expect(background.openedUrls).toStrictEqual([])
 })
 
 test('groups X GIFs in one tab and queues ordinary and unclassified videos in input order', async () => {
-  const background = createBackground(false, false, 'gif')
+  const background = await createBackground(false, false, 'gif')
   const gif = { ...request, kind: 'animated_gif' }
   const video = { ...request, postId: '456', kind: 'video' }
   const nextGif = { ...gif, mediaIndex: 3 }
@@ -667,16 +577,17 @@ test('groups X GIFs in one tab and queues ordinary and unclassified videos in in
   )
   const gifPage = 'chrome-extension://test/gif.html'
 
-  assert.deepEqual(background.openedUrls, ['about:blank', gifPage])
-  assert.equal(background.calls.length, 1)
-  assert.ok(isRecord(response) && Array.isArray(response['results']))
-  assert.equal(
+  expect(background.openedUrls).toStrictEqual(['about:blank', gifPage])
+  expect(background.calls.length).toBe(1)
+  expect.assert(isRecord(response) && Array.isArray(response['results']))
+  expect(
     JSON.stringify(
       response['results'].map(entry => [
         entry.mediaIndex,
         entry.result.conversion ?? 'mp4',
       ]),
     ),
+  ).toBe(
     JSON.stringify([
       [2, 'gif'],
       [2, 'mp4'],
@@ -702,10 +613,9 @@ test('groups X GIFs in one tab and queues ordinary and unclassified videos in in
     tab: { id: 8 },
   })
 
-  assert.equal(isRecord(wrongPage) && wrongPage['error'], 'invalidSender')
-  assert.equal(isRecord(wrongTab) && wrongTab['job'], undefined)
-  assert.equal(
-    JSON.stringify(isRecord(conversion) && conversion['job']),
+  expect(isRecord(wrongPage) && wrongPage['error']).toBe('invalidSender')
+  expect(isRecord(wrongTab) && wrongTab['job']).toBeUndefined()
+  expect(JSON.stringify(isRecord(conversion) && conversion['job'])).toBe(
     JSON.stringify({
       requests: [
         requests.normalizeDownloadRequest(gif),
@@ -718,18 +628,18 @@ test('groups X GIFs in one tab and queues ordinary and unclassified videos in in
 })
 
 test('background never starts a download for untrusted senders or URLs', async () => {
-  const background = createBackground()
+  const background = await createBackground()
 
   await background.send(request, { id: 'other', url: popupUrl })
   await background.send(
     { ...request, url: 'https://example.com/video.mp4' },
     { id: 'test', url: popupUrl },
   )
-  assert.equal(background.calls.length, 0)
+  expect(background.calls.length).toBe(0)
 })
 
 test('opens settings for this extension on X while rejecting untrusted senders', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const message = { type: 'open-settings' }
   const result = await background.send(message, {
     id: 'test',
@@ -737,8 +647,8 @@ test('opens settings for this extension on X while rejecting untrusted senders',
     tab: {},
   })
 
-  assert.equal(JSON.stringify(result), JSON.stringify({ ok: true }))
-  assert.deepEqual(background.calls, ['open-settings'])
+  expect(JSON.stringify(result)).toBe(JSON.stringify({ ok: true }))
+  expect(background.calls).toStrictEqual(['open-settings'])
 
   for (const sender of [
     { id: 'other', url: 'https://x.com/home', tab: {} },
@@ -746,30 +656,28 @@ test('opens settings for this extension on X while rejecting untrusted senders',
   ]) {
     const rejected = await background.send(message, sender)
 
-    assert.equal(
-      JSON.stringify(rejected),
+    expect(JSON.stringify(rejected)).toBe(
       JSON.stringify({ ok: false, error: 'invalidSender' }),
     )
   }
 
-  assert.equal(background.calls.length, 1)
+  expect(background.calls.length).toBe(1)
 })
 
 test('reports a settings navigation failure to the requesting panel', async () => {
-  const background = createBackground(true)
+  const background = await createBackground(true)
   const result = await background.send(
     { type: 'open-settings' },
     { id: 'test', url: 'https://x.com/home', tab: {} },
   )
 
-  assert.equal(
-    JSON.stringify(result),
+  expect(JSON.stringify(result)).toBe(
     JSON.stringify({ ok: false, error: 'OPTIONS_FAILED' }),
   )
 })
 
 test('background advances cross-post queues from native completion and erased events', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const sender = { id: 'test', url: popupUrl }
 
   await background.send(
@@ -783,19 +691,19 @@ test('background advances cross-post queues from native completion and erased ev
     },
     sender,
   )
-  assert.equal(background.calls.length, 1)
+  expect(background.calls.length).toBe(1)
   background.items.get(42)!.state = 'complete'
   background.changed(42)
   await background.send({ type: 'get-downloads' }, sender)
-  assert.equal(background.calls.length, 2)
+  expect(background.calls.length).toBe(2)
   background.items.delete(43)
   background.erased(43)
   await background.send({ type: 'get-downloads' }, sender)
-  assert.equal(background.calls.length, 3)
+  expect(background.calls.length).toBe(3)
 })
 
 test('validates management payloads and repeat confirmation before native effects', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const sender = { id: 'test', url: popupUrl }
   const sparseIds = [42]
   const sparseRequests = [request]
@@ -814,8 +722,7 @@ test('validates management payloads and repeat confirmation before native effect
     { type: 'download-videos', requests: [request, request] },
     { type: 'download-videos', requests: sparseRequests },
   ]) {
-    assert.equal(
-      JSON.stringify(await background.send(message, sender)),
+    expect(JSON.stringify(await background.send(message, sender))).toBe(
       JSON.stringify({ ok: false, error: 'invalidRequest' }),
     )
   }
@@ -826,47 +733,42 @@ test('validates management payloads and repeat confirmation before native effect
     { type: 'download-action', downloadId: 42, action: 'pause' },
     { type: 'download-action', downloadId: 42, action: 'resume' },
   ]) {
-    assert.equal(
+    expect(
       JSON.stringify(
         await background.send(message, { id: 'other', url: popupUrl }),
       ),
-      JSON.stringify({ ok: false, error: 'invalidSender' }),
-    )
+    ).toBe(JSON.stringify({ ok: false, error: 'invalidSender' }))
   }
 
-  assert.equal(background.calls.length, 0)
+  expect(background.calls.length).toBe(0)
 })
 
 test('ignores non-string message types without coercing them', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const sender = { id: 'test', url: popupUrl }
 
-  assert.equal(
+  expect(
     await background.send({ type: { toString: null, valueOf: null } }, sender),
-    undefined,
-  )
-  assert.equal(background.calls.length, 0)
+  ).toBeUndefined()
+  expect(background.calls.length).toBe(0)
 })
 
 test('confirms completed repeats explicitly and clears terminal records without deleting native history', async () => {
-  const background = createBackground()
+  const background = await createBackground()
   const sender = { id: 'test', url: popupUrl }
 
   await background.send(request, sender)
   background.items.get(42)!.state = 'complete'
-  assert.equal(
-    JSON.stringify(await background.send(request, sender)),
+  expect(JSON.stringify(await background.send(request, sender))).toBe(
     JSON.stringify({ ok: false, error: 'duplicateDownload' }),
   )
-  assert.equal(
+  expect(
     JSON.stringify(await background.send({ ...request, force: true }, sender)),
-    JSON.stringify({ ok: true, downloadId: 43 }),
-  )
-  assert.equal(
+  ).toBe(JSON.stringify({ ok: true, downloadId: 43 }))
+  expect(
     JSON.stringify(
       await background.send({ type: 'clear-downloads', ids: [42, 43] }, sender),
     ),
-    JSON.stringify({ ok: true, removed: 1 }),
-  )
-  assert.equal(background.items.size, 2)
+  ).toBe(JSON.stringify({ ok: true, removed: 1 }))
+  expect(background.items.size).toBe(2)
 })

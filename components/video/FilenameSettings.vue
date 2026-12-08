@@ -48,12 +48,6 @@ const preview = computed(() =>
   buildFilename(FILENAME_PREVIEW_REQUEST, draft.value),
 )
 
-/**
- * Saves a trimmed filename template when validation and readiness allow it.
- * Storage failures are displayed in the form and always release the saving state.
- *
- * @returns A promise resolving after the save attempt, or immediately when saving is blocked.
- */
 async function save() {
   if (validationError.value) {
     inputRef.value?.$el?.focus()

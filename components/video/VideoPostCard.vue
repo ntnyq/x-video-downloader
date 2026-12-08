@@ -34,6 +34,7 @@ interface Props {
   actionDisabled: boolean
   /**
    * Whether the footer already offers the only video download.
+   * @default false
    */
   hideDownload?: boolean
 }
@@ -41,25 +42,10 @@ interface Props {
 const props = defineProps<Props>()
 
 const emit = defineEmits<{
-  /**
-   * Updates a row's shared quality choice.
-   */
   select: [key: string, url: string]
-  /**
-   * Updates a row's shared batch selection.
-   */
   check: [key: string, checked: boolean]
-  /**
-   * Updates every downloadable row in this post.
-   */
   selectAll: [checked: boolean]
-  /**
-   * Requests selected post videos or one media position using shared quality choices.
-   */
   download: [event: MouseEvent, scope: VideoSelectionScope]
-  /**
-   * Controls a task next to its source video.
-   */
   action: [
     id: number,
     operation: 'cancel' | 'retry' | 'pause' | 'resume',
@@ -90,25 +76,14 @@ const partiallySelected = computed(
   () => selectedCount.value > 0 && !allSelected.value,
 )
 
-/**
- * Applies the post checkbox state to its shared page selection.
- *
- * @param value - Checked or mixed state from the post selection control.
- */
 function handleSelectAll(value: boolean | 'indeterminate') {
   emit('selectAll', value === true)
 }
 
-/**
- * Adds the current post to the requested media download scope.
- */
 function handleDownload(event: MouseEvent, mediaIndex?: number) {
   emit('download', event, { postId: props.post.id, mediaIndex })
 }
 
-/**
- * Forwards the download action and its originating click unchanged.
- */
 function handleAction(
   id: number,
   operation: 'cancel' | 'retry' | 'pause' | 'resume',

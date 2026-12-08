@@ -41,9 +41,6 @@ const requestError = shallowRef('')
 
 const log = logger.withTag('settings')
 
-/**
- * Persists a setting while retaining the effective value when storage fails.
- */
 async function savePreference(save: () => Promise<void>) {
   if (!isReady.value || isSaving.value) {
     return
@@ -63,23 +60,14 @@ async function savePreference(save: () => Promise<void>) {
   }
 }
 
-/**
- * Persists the immediate save-location preference.
- */
 function updateSaveAs(value: boolean) {
   return savePreference(() => saveAsSetting.setValue(value))
 }
 
-/**
- * Persists the opt-in icon UI without changing existing users' layout.
- */
 function updateNewUi(value: boolean) {
   return savePreference(() => newUiSetting.setValue(value))
 }
 
-/**
- * Persists the selected icon placement for the current and future X tabs.
- */
 function updateDownloadButtonPosition(value: string) {
   return savePreference(() =>
     downloadButtonPositionSetting.setValue(
@@ -88,23 +76,16 @@ function updateDownloadButtonPosition(value: string) {
   )
 }
 
-/**
- * Retains the last persisted quality until storage confirms the new choice.
- */
 function updateQuality(value: string) {
   return savePreference(() => qualitySetting.setValue(normalizeQuality(value)))
 }
 
-/** Saves the format used for X animated GIFs. */
 function updateGifDownloadFormat(value: string) {
   return savePreference(() =>
     gifDownloadFormatSetting.setValue(normalizeGifDownloadFormat(value)),
   )
 }
 
-/**
- * Persists the numeric concurrency selected by the control.
- */
 function updateConcurrency(value: number) {
   return savePreference(() => concurrencySetting.setValue(value))
 }

@@ -19,9 +19,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /**
-   * Opens the floating panel to inspect or select the post videos.
-   */
   open: []
 }>()
 
@@ -65,13 +62,6 @@ const quickLabel = computed(() => {
       : i18n.t('page.detect')
 })
 
-/**
- * Handles a trusted quick-download click using the saved quality preference.
- * The panel opens only when video detection or media selection is needed.
- *
- * @param event - User click used to verify that the action is trusted.
- * @returns A promise resolving after the click has been handled.
- */
 async function handleQuick(event: MouseEvent) {
   if (!event.isTrusted || isPending.value) {
     return
@@ -88,9 +78,6 @@ async function handleQuick(event: MouseEvent) {
   await download(createDownloadRequest(props.post, item.index, item.variant))
 }
 
-/**
- * Repeats the completed video only after a trusted confirmation click.
- */
 async function confirmDuplicate(event: MouseEvent) {
   if (event.isTrusted && duplicateRequest.value) {
     await download(duplicateRequest.value, true)

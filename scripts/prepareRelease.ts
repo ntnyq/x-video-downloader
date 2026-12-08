@@ -7,7 +7,13 @@ import { isRecord } from '@ntnyq/utils'
 import ts from 'typescript'
 import { parseDocument } from 'yaml'
 
+/**
+ * Locales that every pending release note must supply before promotion.
+ */
 const LOCALES = ['en', 'zh_CN', 'zh_TW', 'ja', 'ko'] as const
+/**
+ * Localized category keys accepted in the pending release draft.
+ */
 const CHANGE_TYPES = new Set([
   'changelog.feature',
   'changelog.improvement',
@@ -17,6 +23,12 @@ const CHANGE_TYPES = new Set([
 /**
  * Validates pending translations before a bump, or promotes them after it.
  * All inputs are checked before writing any release files.
+ *
+ * @param cwd - Repository root containing the manifest, draft, and locale files.
+ * @param options - Controls validation and promotion.
+ * @param options.checkOnly - When true, validates the draft and current version without writing files.
+ * @param options.date - Release date in YYYY-MM-DD format. Defaults to the current UTC date.
+ * @returns Paths written during promotion, or an empty array after validation.
  */
 export function prepareReleaseChangelog(
   cwd: string,

@@ -8,7 +8,8 @@ This WXT extension uses Vue 3, TypeScript, and Tailwind CSS + shadcn-vue to down
 - `components/video/`: shared UI; `composables/`: reactive download and selection logic.
 - `utils/`, `types/`, `constants/`: validation, preferences, shared types, and constants.
 - `locales/`: five YAML translations; `assets/images/downloader.svg`: source icon.
-- `tests/*.test.ts`: automated tests; `docs/screenshots/`: UI previews.
+- `tests/<category>/` contains automated tests. Shared test helpers live in `tests/helpers/`.
+- `docs/screenshots/` contains UI previews.
 - `dist/` and `.wxt/`: generated output; do not edit or commit.
 
 ## Build, Test, and Development Commands
@@ -19,7 +20,7 @@ Use Node.js LTS and the pnpm version pinned in `package.json`.
 - `pnpm dev` / `pnpm dev:firefox`: start browser development sessions.
 - `pnpm build` / `pnpm build:firefox`: build into `dist/chrome-mv3` / `dist/firefox-mv3`.
 - `pnpm zip` / `pnpm zip:firefox`: package distributable archives.
-- `pnpm test`: run Node.js tests through `tsx`.
+- `pnpm test`: run the Vitest suite once.
 - `pnpm typecheck`: check TypeScript and Vue types.
 - `pnpm lint`: run ESLint; `pnpm format`: apply oxfmt; `pnpm format:check`: verify formatting.
 
@@ -29,7 +30,7 @@ Use two-space indentation, single quotes, no semicolons, and trailing commas. Fo
 
 ## Testing Guidelines
 
-Use `node:test` and `node:assert/strict` in `tests/<feature>.test.ts`, with descriptive behavior-based test names. Add regression coverage for parsing, message validation, downloads, preferences, and lifecycle changes. No numeric coverage threshold is configured. Before submitting, run tests, formatting checks, lint, typecheck, and both browser builds. For UI changes, check popup/content interactions and narrow layouts; distinguish mocked browser checks from real X/Firefox verification.
+Use Vitest's `test` and `expect` in `tests/<category>/<feature>.test.ts`, with descriptive behavior-based test names. Add regression coverage for parsing, message validation, downloads, preferences, and lifecycle changes. No numeric coverage threshold is configured. Before submitting, run tests, formatting checks, lint, typecheck, and both browser builds. For UI changes, check popup/content interactions and narrow layouts; distinguish mocked browser checks from real X/Firefox verification.
 
 ## Commit & Pull Request Guidelines
 

@@ -5,6 +5,9 @@ import SurfaceHeader from '~/components/shared/SurfaceHeader.vue'
 import { Button } from '~/components/ui/button'
 import { useTheme } from '~/composables/useTheme'
 
+/**
+ * Extension accent variables applied to the changelog surface.
+ */
 const { themeStyle } = useTheme()
 </script>
 

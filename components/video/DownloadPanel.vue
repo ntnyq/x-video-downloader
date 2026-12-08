@@ -18,13 +18,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /**
-   * Requests another capture replay and scan of the current page.
-   */
   refresh: []
-  /**
-   * Clears the selected-post filter to show every captured post.
-   */
   showAll: []
 }>()
 

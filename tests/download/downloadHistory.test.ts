@@ -1,12 +1,14 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { expect, test } from 'vitest'
 import {
   filterDownloadHistory,
   isDownloadStatus,
   isTerminalDownload,
-} from '../utils/download/history'
-import type { DownloadStatus } from '../types/download'
+} from '../../utils/download/history'
+import type { DownloadStatus } from '../../types/download'
 
+/**
+ * In-progress history fixture used to exercise text and author filters.
+ */
 const download: DownloadStatus = {
   id: 42,
   postId: '123',
@@ -29,10 +31,12 @@ test('accepts queued identities, unknown sizes, legacy dates and all supported s
     'cancelled',
     'missing',
   ]) {
-    assert.equal(isDownloadStatus({ ...download, state }), true, state)
+    expect(isDownloadStatus({ ...download, state }), `State: ${state}`).toBe(
+      true,
+    )
   }
 
-  assert.equal(
+  expect(
     isDownloadStatus({
       ...download,
       id: -1,
@@ -41,8 +45,7 @@ test('accepts queued identities, unknown sizes, legacy dates and all supported s
       totalBytes: -1,
       author: undefined,
     }),
-    true,
-  )
+  ).toBe(true)
 })
 
 test('rejects malformed history data before it reaches rendering or filtering', () => {
@@ -68,13 +71,17 @@ test('rejects malformed history data before it reaches rendering or filtering', 
     { ...download, state: 'unknown' },
     { ...download, state: ['complete'] },
   ]) {
-    assert.equal(isDownloadStatus(invalid), false, JSON.stringify(invalid))
+    expect(isDownloadStatus(invalid), `Entry: ${JSON.stringify(invalid)}`).toBe(
+      false,
+    )
   }
 })
 
 test('history clearing keeps queued, transferring and paused tasks', () => {
   for (const state of ['queued', 'in_progress', 'paused'] as const) {
-    assert.equal(isTerminalDownload({ ...download, state }), false, state)
+    expect(isTerminalDownload({ ...download, state }), `State: ${state}`).toBe(
+      false,
+    )
   }
 
   for (const state of [
@@ -83,7 +90,9 @@ test('history clearing keeps queued, transferring and paused tasks', () => {
     'cancelled',
     'missing',
   ] as const) {
-    assert.equal(isTerminalDownload({ ...download, state }), true, state)
+    expect(isTerminalDownload({ ...download, state }), `State: ${state}`).toBe(
+      true,
+    )
   }
 })
 
@@ -107,21 +116,18 @@ test('searches filenames, authors and post IDs without mutating or reordering hi
   ]
   const original = structuredClone(history)
 
-  assert.deepEqual(
+  expect(
     filterDownloadHistory(history, '  DEMO  ').map(item => item.id),
-    [42, 44],
-  )
-  assert.deepEqual(
+  ).toStrictEqual([42, 44])
+  expect(
     filterDownloadHistory(history, 'alice').map(item => item.id),
-    [42],
-  )
-  assert.deepEqual(
+  ).toStrictEqual([42])
+  expect(
     filterDownloadHistory(history, '456').map(item => item.id),
-    [43],
-  )
-  assert.deepEqual(filterDownloadHistory(history, '  '), history)
-  assert.deepEqual(filterDownloadHistory(history, 'absent'), [])
-  assert.deepEqual(history, original)
+  ).toStrictEqual([43])
+  expect(filterDownloadHistory(history, '  ')).toStrictEqual(history)
+  expect(filterDownloadHistory(history, 'absent')).toStrictEqual([])
+  expect(history).toStrictEqual(original)
 })
 
 test('combines text search with an exact case-insensitive author filter', () => {
@@ -131,7 +137,9 @@ test('combines text search with an exact case-insensitive author filter', () => 
     { ...download, id: 44, author: undefined },
   ]
 
-  assert.deepEqual(filterDownloadHistory(history, 'demo', '@aLiCe'), [download])
-  assert.deepEqual(filterDownloadHistory(history, 'absent', 'Alice'), [])
-  assert.deepEqual(filterDownloadHistory(history, '', 'Ali'), [])
+  expect(filterDownloadHistory(history, 'demo', '@aLiCe')).toStrictEqual([
+    download,
+  ])
+  expect(filterDownloadHistory(history, 'absent', 'Alice')).toStrictEqual([])
+  expect(filterDownloadHistory(history, '', 'Ali')).toStrictEqual([])
 })

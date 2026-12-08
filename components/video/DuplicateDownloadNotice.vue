@@ -14,13 +14,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /**
-   * Confirms repeating only the previously completed videos.
-   */
   confirm: [event: MouseEvent]
-  /**
-   * Dismisses the repeat-download choice.
-   */
   dismiss: []
 }>()
 </script>

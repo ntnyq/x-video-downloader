@@ -1,21 +1,20 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { DEFAULT_FILENAME_TEMPLATE } from '../constants/preferences'
+import { expect, test } from 'vitest'
+import { DEFAULT_FILENAME_TEMPLATE } from '../../constants/preferences'
 import {
   buildFilename,
   validateFilenameTemplate,
-} from '../utils/download/filename'
+} from '../../utils/download/filename'
 import {
   normalizeDownloadButtonPosition,
   normalizePreferences,
-} from '../utils/download/preferences'
-import { normalizeBatchRequest } from '../utils/download/requests'
-import { formatBytes } from '../utils/formatBytes'
-import { extractVideoPosts } from '../utils/video/posts'
+} from '../../utils/download/preferences'
+import { normalizeBatchRequest } from '../../utils/download/requests'
+import { formatBytes } from '../../utils/formatBytes'
+import { extractVideoPosts } from '../../utils/video/posts'
 import {
   normalizeVariants,
   selectPreferredVariant,
-} from '../utils/video/variants'
+} from '../../utils/video/variants'
 
 /**
  * Creates a raw video-version fixture with dimensions embedded in its URL.
@@ -31,6 +30,9 @@ function variant(size: string, bitrate = 0) {
   }
 }
 
+/**
+ * Renditions spanning 360p to 2160p for testing quality caps and fallback selection.
+ */
 const variants = normalizeVariants([
   variant('3840x2160', 8000000),
   variant('1920x1080', 4000000),
@@ -48,46 +50,42 @@ test('defaults to direct downloads for missing or invalid save-location preferen
     { saveAs: 'true' },
     { saveAs: 1 },
   ]) {
-    assert.equal(normalizePreferences(input).saveAs, false)
+    expect(normalizePreferences(input).saveAs).toBe(false)
   }
 })
 
 test('preserves explicit save-location choices for existing users', () => {
-  assert.equal(normalizePreferences({ saveAs: true }).saveAs, true)
-  assert.equal(normalizePreferences({ saveAs: false }).saveAs, false)
+  expect(normalizePreferences({ saveAs: true }).saveAs).toBe(true)
+  expect(normalizePreferences({ saveAs: false }).saveAs).toBe(false)
 })
 
 test('GIF format defaults to MP4 and accepts GIF as an explicit choice', () => {
   for (const value of [undefined, null, true, 'GIF', 'png', 'mp4']) {
-    assert.equal(
+    expect(
       normalizePreferences({ gifDownloadFormat: value }).gifDownloadFormat,
-      'mp4',
-    )
+    ).toBe('mp4')
   }
 
-  assert.equal(
+  expect(
     normalizePreferences({ gifDownloadFormat: 'gif' }).gifDownloadFormat,
-    'gif',
-  )
+  ).toBe('gif')
 })
 
 test('generates the GIF extension and inserts the converted dimensions in the filename', () => {
   const request = { postId: '123', mediaIndex: 1 }
 
-  assert.equal(
+  expect(
     buildFilename(
       request,
       '{postId}_{quality}.mp4',
       { width: 480, height: 270 },
       'gif',
     ),
-    '123_480x270.gif',
-  )
-  assert.equal(
-    buildFilename(request, '{postId}.gif', undefined, 'gif'),
+  ).toBe('123_480x270.gif')
+  expect(buildFilename(request, '{postId}.gif', undefined, 'gif')).toBe(
     '123.gif',
   )
-  assert.equal(buildFilename(request, '{postId}.mp4'), '123.mp4')
+  expect(buildFilename(request, '{postId}.mp4')).toBe('123.mp4')
 })
 
 test('the new post UI is opt-in and only accepts an explicit boolean true', () => {
@@ -99,10 +97,10 @@ test('the new post UI is opt-in and only accepts an explicit boolean true', () =
     { useNewUi: 'true' },
     { useNewUi: 1 },
   ]) {
-    assert.equal(normalizePreferences(input).useNewUi, false)
+    expect(normalizePreferences(input).useNewUi).toBe(false)
   }
 
-  assert.equal(normalizePreferences({ useNewUi: true }).useNewUi, true)
+  expect(normalizePreferences({ useNewUi: true }).useNewUi).toBe(true)
 })
 
 test('download icon placement retains the action row by default and accepts only supported positions', () => {
@@ -117,28 +115,26 @@ test('download icon placement retains the action row by default and accepts only
     'invalid',
     'actionRow',
   ]) {
-    assert.equal(normalizeDownloadButtonPosition(value), 'actionRow')
-    assert.equal(
+    expect(normalizeDownloadButtonPosition(value)).toBe('actionRow')
+    expect(
       normalizePreferences({ downloadButtonPosition: value })
         .downloadButtonPosition,
-      'actionRow',
-    )
+    ).toBe('actionRow')
   }
 
-  assert.equal(normalizePreferences({}).downloadButtonPosition, 'actionRow')
-  assert.equal(
+  expect(normalizePreferences({}).downloadButtonPosition).toBe('actionRow')
+  expect(
     normalizePreferences({ downloadButtonPosition: 'postHeader' })
       .downloadButtonPosition,
-    'postHeader',
-  )
+  ).toBe('postHeader')
 })
 
 test('selects highest, capped and smallest versions deterministically', () => {
-  assert.equal(selectPreferredVariant(variants, 'highest')?.height, 2160)
-  assert.equal(selectPreferredVariant(variants, '1080p')?.height, 1080)
-  assert.equal(selectPreferredVariant(variants, '720p')?.height, 720)
-  assert.equal(selectPreferredVariant(variants, 'smallest')?.height, 360)
-  assert.equal(selectPreferredVariant([], 'highest'), undefined)
+  expect(selectPreferredVariant(variants, 'highest')?.height).toBe(2160)
+  expect(selectPreferredVariant(variants, '1080p')?.height).toBe(1080)
+  expect(selectPreferredVariant(variants, '720p')?.height).toBe(720)
+  expect(selectPreferredVariant(variants, 'smallest')?.height).toBe(360)
+  expect(selectPreferredVariant([], 'highest')).toBeUndefined()
 })
 
 test('uses portrait short edge, lower fallback, and smallest when all exceed cap', () => {
@@ -148,22 +144,20 @@ test('uses portrait short edge, lower fallback, and smallest when all exceed cap
     variant('360x640'),
   ])
 
-  assert.equal(selectPreferredVariant(portrait, '720p')?.width, 720)
-  assert.equal(
+  expect(selectPreferredVariant(portrait, '720p')?.width).toBe(720)
+  expect(
     selectPreferredVariant(
       variants.filter(item => item.height !== 1080),
       '1080p',
     )?.height,
-    720,
-  )
-  assert.equal(
-    selectPreferredVariant(variants.slice(0, 2), '720p')?.height,
+  ).toBe(720)
+  expect(selectPreferredVariant(variants.slice(0, 2), '720p')?.height).toBe(
     1080,
   )
 })
 
 test('ignores unknown dimensions when choosing a small known version', () => {
-  assert.equal(
+  expect(
     selectPreferredVariant(
       normalizeVariants([
         ...variants,
@@ -171,8 +165,7 @@ test('ignores unknown dimensions when choosing a small known version', () => {
       ]),
       'smallest',
     )?.height,
-    360,
-  )
+  ).toBe(360)
 })
 
 test('smallest quality preserves tied order without changing the input variants', () => {
@@ -182,8 +175,8 @@ test('smallest quality preserves tied order without changing the input variants'
   ])
   const original = structuredClone(input)
 
-  assert.equal(selectPreferredVariant(input, 'smallest')?.height, 1080)
-  assert.deepEqual(input, original)
+  expect(selectPreferredVariant(input, 'smallest')?.height).toBe(1080)
+  expect(input).toStrictEqual(original)
 })
 
 test('formats binary byte boundaries and keeps the localized unknown label', () => {
@@ -195,12 +188,11 @@ test('formats binary byte boundaries and keeps the localized unknown label', () 
     [1024 ** 2, '1.0 MB'],
     [1024 ** 3, '1024.0 MB'],
   ] as const) {
-    assert.equal(formatBytes(bytes), expected)
+    expect(formatBytes(bytes)).toBe(expected)
   }
 
   for (const bytes of [-1, Number.NaN, Infinity]) {
-    assert.equal(
-      formatBytes(bytes, 'Unknown in this locale'),
+    expect(formatBytes(bytes, 'Unknown in this locale')).toBe(
       'Unknown in this locale',
     )
   }
@@ -216,7 +208,10 @@ test('validates templates and preserves safe fallbacks for missing metadata', ()
     'bad\nname',
     'x'.repeat(161),
   ]) {
-    assert.notEqual(validateFilenameTemplate(template), '', template)
+    expect(
+      validateFilenameTemplate(template),
+      `Template: ${template}`,
+    ).not.toBe('')
   }
 
   const request = {
@@ -226,17 +221,15 @@ test('validates templates and preserves safe fallbacks for missing metadata', ()
     url: variant('1280x720').url,
   }
 
-  assert.equal(
-    buildFilename(request, DEFAULT_FILENAME_TEMPLATE),
+  expect(buildFilename(request, DEFAULT_FILENAME_TEMPLATE)).toBe(
     'unknown_undated_123_1_1280x720.mp4',
   )
-  assert.equal(buildFilename(request, 'CON'), '_CON.mp4')
-  assert.equal(buildFilename(request, '{postId}.mp4'), '123.mp4')
-  assert.ok(
-    new TextEncoder().encode(buildFilename(request, '中'.repeat(150))).length
-      <= 204,
-  )
-  assert.equal(normalizePreferences({ quality: 'invalid' }).quality, 'highest')
+  expect(buildFilename(request, 'CON')).toBe('_CON.mp4')
+  expect(buildFilename(request, '{postId}.mp4')).toBe('123.mp4')
+  expect(
+    new TextEncoder().encode(buildFilename(request, '中'.repeat(150))).length,
+  ).toBeLessThanOrEqual(204)
+  expect(normalizePreferences({ quality: 'invalid' }).quality).toBe('highest')
 })
 
 test('batch requests preserve unique cross-post media pairs and reject invalid requests', () => {
@@ -247,21 +240,19 @@ test('batch requests preserve unique cross-post media pairs and reject invalid r
     url: variant('1280x720').url,
   }
 
-  assert.equal(
+  expect(
     normalizeBatchRequest({
       type: 'download-videos',
       requests: [one, { ...one, mediaIndex: 2 }],
     })?.length,
-    2,
-  )
-  assert.equal(
+  ).toBe(2)
+  expect(
     normalizeBatchRequest({
       type: 'download-videos',
       requests: [one, { ...one, postId: '456' }],
     })?.length,
-    2,
-  )
-  assert.equal(
+  ).toBe(2)
+  expect(
     normalizeBatchRequest({
       type: 'download-videos',
       requests: Array.from({ length: 100 }, (_, index) => ({
@@ -269,8 +260,7 @@ test('batch requests preserve unique cross-post media pairs and reject invalid r
         postId: String(index + 1),
       })),
     })?.length,
-    100,
-  )
+  ).toBe(100)
 
   for (const requests of [
     Array.from({ length: 101 }, (_, index) => ({
@@ -281,10 +271,9 @@ test('batch requests preserve unique cross-post media pairs and reject invalid r
     [one, one],
     [{ ...one, url: 'https://evil.test/a.mp4' }],
   ]) {
-    assert.equal(
+    expect(
       normalizeBatchRequest({ type: 'download-videos', requests }),
-      undefined,
-    )
+    ).toBeUndefined()
   }
 })
 
@@ -307,8 +296,8 @@ test('keeps author and creation date when revisiting the nested legacy object', 
     },
   })
 
-  assert.equal(posts[0]?.author, 'ntnyq')
-  assert.equal(posts[0]?.createdAt, '2026-10-02T12:00:00.000Z')
+  expect(posts[0]?.author).toBe('ntnyq')
+  expect(posts[0]?.createdAt).toBe('2026-10-02T12:00:00.000Z')
 })
 
 test('reads author from user core even when legacy contains other fields', () => {
@@ -336,7 +325,7 @@ test('reads author from user core even when legacy contains other fields', () =>
     },
   })
 
-  assert.equal(posts[0]?.author, 'ntnyq')
+  expect(posts[0]?.author).toBe('ntnyq')
 })
 
 test('concurrency defaults to three and only accepts integers from one to six', () => {
@@ -350,10 +339,10 @@ test('concurrency defaults to three and only accepts integers from one to six', 
     Number.NaN,
     Infinity,
   ]) {
-    assert.equal(normalizePreferences({ concurrency }).concurrency, 3)
+    expect(normalizePreferences({ concurrency }).concurrency).toBe(3)
   }
 
   for (const concurrency of [1, 2, 3, 4, 5, 6]) {
-    assert.equal(normalizePreferences({ concurrency }).concurrency, concurrency)
+    expect(normalizePreferences({ concurrency }).concurrency).toBe(concurrency)
   }
 })

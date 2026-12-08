@@ -20,6 +20,7 @@ const props = defineProps<{
   posts: VideoPost[]
   /**
    * Hides redundant row actions for a single-video post.
+   * @default false
    */
   singlePost?: boolean
 }>()
@@ -91,12 +92,6 @@ const visibleDownloads = computed(() => {
   return downloads.value.filter(download => postIds.has(download.postId))
 })
 
-/**
- * Submits a trusted page, post, or media download without truncating selections.
- *
- * @param event - Originating user click used to protect the download boundary.
- * @param scope - Optional post/media scope and best-quality override.
- */
 function handleDownload(event: MouseEvent, scope?: VideoSelectionScope) {
   if (!event.isTrusted || isDisabled.value) {
     return
@@ -111,13 +106,6 @@ function handleDownload(event: MouseEvent, scope?: VideoSelectionScope) {
   submitDownloadRequests(selected)
 }
 
-/**
- * Sends a trusted action for an owned download to the shared controller.
- *
- * @param id - Native browser download identifier.
- * @param operation - Requested lifecycle action.
- * @param event - Originating trusted user interaction.
- */
 function handleAction(
   id: number,
   operation: 'cancel' | 'retry' | 'pause' | 'resume',
@@ -128,20 +116,10 @@ function handleAction(
   }
 }
 
-/**
- * Applies the page checkbox state to every visible downloadable video.
- *
- * @param value - Checked or mixed state from the page selection control.
- */
 function handleSelectAll(value: boolean | 'indeterminate') {
   selectAll(value === true)
 }
 
-/**
- * Confirms duplicate downloads only after an explicit user interaction.
- *
- * @param event - Originating duplicate-confirmation click.
- */
 function handleConfirmDuplicates(event: MouseEvent) {
   if (event.isTrusted) {
     confirmDuplicates()

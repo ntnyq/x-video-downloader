@@ -19,8 +19,14 @@ import { createDisposableShadowRootUi } from './shadowUi'
 import type { ContentScriptContext } from '#imports'
 import type { DownloadButtonPosition } from '~/types/download'
 
+/**
+ * Logger for capture state and inline or floating UI mounting failures.
+ */
 const log = logger.withTag('content')
 
+/**
+ * Maintains the isolated content script's download surfaces and coordinates them with page capture and the background.
+ */
 export default defineContentScript({
   matches: X_MATCHES,
   runAt: 'document_start',

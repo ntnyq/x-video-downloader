@@ -6,6 +6,11 @@ import { isXUrl } from '~/utils/video/identity'
 import { normalizePost } from '~/utils/video/posts'
 import type { PageVideos } from '~/types/video'
 
+/**
+ * Reads captured videos from the active X tab and refreshes the popup snapshot periodically.
+ *
+ * @returns The current snapshot, connection and error state, and refresh and reload actions.
+ */
 export function useCurrentTabVideos() {
   const snapshot = shallowRef<PageVideos>({
     posts: [],

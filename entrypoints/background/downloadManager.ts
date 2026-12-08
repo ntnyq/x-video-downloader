@@ -18,6 +18,9 @@ import { logger } from '../../utils/logger'
 import type { DownloadRecord, DownloadStatus } from '../../types/download'
 import type { DownloadRequest, DownloadResult } from '../../types/video'
 
+/**
+ * Subset of the browser download record used to reconcile an owned task.
+ */
 interface NativeDownload {
   /**
    * Browser download identifier returned by the native downloads API.
@@ -49,6 +52,9 @@ interface NativeDownload {
   error?: string
 }
 
+/**
+ * Persistence and browser operations supplied by the background entry point.
+ */
 interface DownloadManagerPorts {
   /**
    * Reads persisted records for downloads owned by this extension.
@@ -150,6 +156,9 @@ function getDownloadState(item?: NativeDownload): DownloadStatus['state'] {
   return item.state
 }
 
+/**
+ * Logger for native transfer management and queue reconciliation.
+ */
 const log = logger.withTag('downloads')
 
 /**

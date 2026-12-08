@@ -57,9 +57,6 @@ const terminalIds = computed(() =>
 const searchId = useId()
 const authorId = useId()
 
-/**
- * Applies an owned-download action from a trusted interaction.
- */
 function handleAction(
   id: number,
   operation: 'cancel' | 'retry' | 'pause' | 'resume',
@@ -70,18 +67,12 @@ function handleAction(
   }
 }
 
-/**
- * Removes one history record after a trusted interaction.
- */
 function handleRemove(id: number, event: MouseEvent) {
   if (event.isTrusted) {
     clear([id])
   }
 }
 
-/**
- * Clears only the finished records currently matching the visible filters.
- */
 async function handleClear(event: MouseEvent) {
   if (event.isTrusted) {
     await clear(clearIds.value)

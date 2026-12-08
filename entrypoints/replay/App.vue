@@ -32,26 +32,65 @@ import type {
 } from '~/utils/replay/playlist'
 import type { ReplayProgress } from './downloadReplay'
 
+/**
+ * Extension accent variables applied to the replay page.
+ */
 const { themeStyle } = useTheme()
+/**
+ * Saved quality and filename settings loaded before the replay can be downloaded.
+ */
 const { preferences, isReady, preferenceError } = useDownloadPreferences()
 
+/**
+ * Validated broadcast and playlist restored for this replay tab.
+ */
 const replay = shallowRef<BroadcastReplay>()
+/**
+ * Quality chosen for this replay; falls back to the saved quality until changed.
+ */
 const selectedQuality = shallowRef<ReplayQualityPreference>()
+/**
+ * Rendition reported by the latest segment progress update.
+ */
 const activeRendition = shallowRef<ReplayRendition>()
+/**
+ * Alternative rendition available after a segment failure, including prior failed candidates.
+ */
 const renditionRetry = shallowRef<ReplayRenditionRetry>()
+/**
+ * Whether the page is waiting for its captured replay source.
+ */
 const isLoading = shallowRef(true)
+/**
+ * Cancellation controller for the current fetch, remux, and save attempt.
+ */
 const controller = shallowRef<AbortController>()
+/**
+ * Current transfer phase or terminal state used for status feedback.
+ */
 const progress = shallowRef<
   ReplayProgress | { phase: 'complete' | 'cancelled' }
 >()
+/**
+ * Localized feedback for source lookup, permission, and transfer failures.
+ */
 const errorMessage = shallowRef('')
 
+/**
+ * Host of the captured playlist, used to request optional origin access.
+ */
 const replayHost = computed(() =>
   replay.value ? new URL(replay.value.playlist).hostname : '',
 )
+/**
+ * Effective quality for the next download, including a page-local override if set.
+ */
 const quality = computed(
   () => selectedQuality.value ?? preferences.value.quality,
 )
+/**
+ * Localized status text with segment counts during fetching.
+ */
 const progressLabel = computed(() => {
   const state = progress.value
 
@@ -62,14 +101,29 @@ const progressLabel = computed(() => {
   return state ? i18n.t(`replay.${state.phase}`) : ''
 })
 
+/**
+ * Additional resolution caps offered for replay downloads.
+ */
 const lowerResolutions = ['480p', '360p']
 
+/**
+ * Formats a replay rendition for display.
+ *
+ * @param rendition - Advertised media rendition.
+ * @param rendition.width - Frame width in pixels, or zero when unknown.
+ * @param rendition.height - Frame height in pixels, or zero when unknown.
+ * @param rendition.bitrate - Advertised bandwidth in bits per second.
+ * @returns A bitrate label in kilobits per second, prefixed by dimensions when known.
+ */
 function renditionLabel({ width, height, bitrate }: ReplayRendition) {
   const rate = i18n.t('replay.bitrate', [Math.round(bitrate / 1000)])
 
   return width && height ? `${width} × ${height} · ${rate}` : rate
 }
 
+/**
+ * Restores and validates the replay associated with this extension tab.
+ */
 async function loadReplay() {
   isLoading.value = true
   errorMessage.value = ''
@@ -95,6 +149,11 @@ async function loadReplay() {
   }
 }
 
+/**
+ * Updates the quality override and clears any retry tied to the former quality.
+ *
+ * @param event - Change event from the replay quality selector.
+ */
 function selectQuality(event: Event) {
   if (event.target instanceof HTMLSelectElement) {
     const value = event.target.value
@@ -110,10 +169,19 @@ function selectQuality(event: Event) {
   }
 }
 
+/**
+ * Aborts the active replay download and marks the abort as a user cancellation.
+ */
 function cancel() {
   controller.value?.abort(new ReplayCancelledError())
 }
 
+/**
+ * Requests host permission and downloads the selected replay, with an optional rendition retry.
+ *
+ * @param event - Trusted click that permits requesting optional host access.
+ * @param retry - Validated fallback candidate to try after a segment failure.
+ */
 async function startReplayDownload(
   event: MouseEvent,
   retry?: ReplayRenditionRetry,

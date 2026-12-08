@@ -175,7 +175,7 @@ pnpm build
 pnpm build:firefox
 ```
 
-Tests use `node:test`, `node:assert/strict`, and `tsx`. Coverage includes video capture and parsing, URL and message validation, queue recovery, concurrency, batching, duplicate reminders, history cleanup, filename safety, localization, and download lifecycle behavior.
+Tests run with Vitest and are grouped by feature under `tests/`. Coverage includes video capture and parsing, URL and message validation, queue recovery, concurrency, batching, duplicate reminders, history cleanup, filename safety, localization, and download lifecycle behavior.
 
 For UI changes, check popup and content interactions at narrow widths. Distinguish mocked browser checks from real signed-in X downloads and Firefox runtime verification.
 

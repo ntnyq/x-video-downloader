@@ -18,6 +18,7 @@ interface Props {
   selectedPostId?: string
   /**
    * Whether the popup is reading the current tab.
+   * @default false
    */
   isLoading?: boolean
   /**
@@ -26,6 +27,7 @@ interface Props {
   requestError?: string
   /**
    * Whether the popup can reconnect by reloading the selected X tab.
+   * @default false
    */
   canReloadTab?: boolean
 }
@@ -33,15 +35,8 @@ interface Props {
 const props = defineProps<Props>()
 
 const emit = defineEmits<{
-  /**
-   * Refreshes page video detection.
-   */
   refresh: []
-  /** Reloads the selected X tab. */
   reloadTab: []
-  /**
-   * Shows all captured posts.
-   */
   showAll: []
 }>()
 

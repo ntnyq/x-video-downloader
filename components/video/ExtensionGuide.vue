@@ -16,6 +16,7 @@ import WelcomeGuide from './WelcomeGuide.vue'
 defineProps<{
   /**
    * Whether to show the first-install introduction above the settings.
+   * @default false
    */
   welcome?: boolean
 }>()

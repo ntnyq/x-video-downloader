@@ -8,7 +8,9 @@ interface Props {
    * Number of checked downloadable videos.
    */
   count: number
-  /** Action label for the current selection. */
+  /**
+   * Action label for the current selection.
+   */
   label: string
   /**
    * Prevents an invalid or duplicate submission.

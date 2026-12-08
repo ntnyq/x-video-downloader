@@ -12,47 +12,118 @@ import { downloadGif, getGifJob } from './downloadGif'
 import type { DownloadRequest } from '~/types/video'
 import type { GifDownloadProgress } from './downloadGif'
 
+/**
+ * Per-item states displayed while a conversion is queued, running, or finished.
+ */
 type GifItemState =
   | { status: 'pending' | 'duplicate' | 'cancelled' }
   | { status: 'failed'; message: string }
   | { status: 'complete'; filename: string }
   | { status: 'active'; progress: GifDownloadProgress }
 
+/**
+ * One source from the background job and its current conversion state.
+ */
 interface GifItem {
+  /**
+   * Validated MP4 source and metadata used to name the converted file.
+   */
   request: DownloadRequest
+  /**
+   * Current progress or result for this item.
+   */
   state: GifItemState
 }
 
+/**
+ * Extension accent variables applied to the conversion page.
+ */
 const { themeStyle } = useTheme()
 
+/**
+ * Whether the page is restoring the job and checking host access.
+ */
 const isLoading = shallowRef(true)
+/**
+ * Whether the page must request source host access from a user gesture.
+ */
 const isPermissionNeeded = shallowRef(false)
+/**
+ * Cancellation controller for the active run, including all selected items.
+ */
 const controller = shallowRef<AbortController>()
+/**
+ * Validated requests and settings restored for this converter tab.
+ */
 const job = shallowRef<Awaited<ReturnType<typeof getGifJob>>>()
+/**
+ * Reactive conversion rows backed by the source requests.
+ */
 const items = ref<GifItem[]>([])
+/**
+ * Localized error for job restoration or source host permission.
+ */
 const pageError = shallowRef('')
 
+/**
+ * Rows still waiting for their first conversion attempt.
+ */
 const pendingItems = computed(() =>
   items.value.filter(item => item.state.status === 'pending'),
 )
 
-const permission = { origins: ['https://video.twimg.com/*'] }
+/**
+ * Optional origin access needed to fetch X's source MP4 in this extension tab.
+ */
+const permission = {
+  origins: ['https://video.twimg.com/*'],
+}
+/**
+ * Logger for conversion page access and item failures.
+ */
 const log = logger.withTag('gif')
 
+/**
+ * Aborts the current run when the user cancels or leaves the page.
+ */
 function cancel() {
   controller.value?.abort()
 }
 
+/**
+ * Resolves the localized badge text for a queued, duplicate, or cancelled item.
+ *
+ * @param status - Row state with a fixed label.
+ * @returns The localized badge text.
+ */
 function itemStatus(status: 'pending' | 'duplicate' | 'cancelled') {
+  /**
+   * Translation keys for rows that use a fixed status badge.
+   */
   const labels = {
+    /**
+     * The row is waiting for conversion to start.
+     */
     pending: 'download.state.queued',
+    /**
+     * A completed GIF already exists and the user can confirm another download.
+     */
     duplicate: 'gif.duplicate',
+    /**
+     * The current attempt was cancelled.
+     */
     cancelled: 'download.state.cancelled',
   } as const
 
   return i18n.t(labels[status])
 }
 
+/**
+ * Converts the selected items sequentially and records each result independently.
+ *
+ * @param selected - Pending rows or rows explicitly selected for another attempt.
+ * @param event - User gesture that lets the page request host permission when needed.
+ */
 async function run(selected: GifItem[], event?: MouseEvent) {
   const settings = job.value
 
@@ -117,6 +188,9 @@ async function run(selected: GifItem[], event?: MouseEvent) {
   }
 }
 
+/**
+ * Restores the tab's job and starts pending conversions automatically if host access is already granted.
+ */
 async function load() {
   try {
     job.value = await getGifJob()

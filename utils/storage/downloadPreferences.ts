@@ -47,13 +47,16 @@ export const qualitySetting = storage.defineItem<QualityPreference>(
   'local:quality',
   { fallback: DEFAULT_QUALITY },
 )
-/** Output format used for X animated GIFs. */
+/**
+ * Output format used for X animated GIFs.
+ * @default 'mp4'
+ */
 export const gifDownloadFormatSetting = storage.defineItem<GifDownloadFormat>(
   'local:gifDownloadFormat',
   { fallback: 'mp4' },
 )
 /**
- * User-defined template for generating MP4 filenames.
+ * User-defined template for generating MP4 and GIF filenames.
  */
 export const filenameSetting = storage.defineItem<string>(
   'local:filenameTemplate',

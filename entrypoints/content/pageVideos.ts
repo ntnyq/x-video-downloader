@@ -78,6 +78,12 @@ export function getArticlePostId(
   }
 }
 
+/**
+ * Extracts broadcast IDs from links embedded in a timeline article.
+ *
+ * @param article - Timeline article containing broadcast links.
+ * @returns Valid broadcast IDs in link order.
+ */
 function getArticleBroadcastIds(article: Element) {
   return filterFalsy(
     [

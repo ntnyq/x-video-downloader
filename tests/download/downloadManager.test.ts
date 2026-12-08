@@ -1,9 +1,11 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { createDownloadManager } from '../entrypoints/background/downloadManager'
-import type { DownloadRecord } from '../types/download'
-import type { DownloadRequest } from '../types/video'
+import { expect, test, vi } from 'vitest'
+import { createDownloadManager } from '../../entrypoints/background/downloadManager'
+import type { DownloadRecord } from '../../types/download'
+import type { DownloadRequest } from '../../types/video'
 
+/**
+ * Valid source request reused across native download and queue scenarios.
+ */
 const request: DownloadRequest = {
   type: 'download-video',
   postId: '123',
@@ -194,12 +196,12 @@ function setup() {
 test('uses metadata, filename template and saved saveAs preference', async () => {
   const { manager, calls } = setup()
 
-  assert.deepEqual(await manager.enqueueDownload(request), {
+  expect(await manager.enqueueDownload(request)).toStrictEqual({
     ok: true,
     downloadId: 1,
   })
-  assert.equal(calls[0]?.filename, 'ntnyq_2026-10-02_123_1_1280x720.mp4')
-  assert.equal(calls[0]?.saveAs, false)
+  expect(calls[0]?.filename).toBe('ntnyq_2026-10-02_123_1_1280x720.mp4')
+  expect(calls[0]?.saveAs).toBe(false)
 })
 
 test('uses direct downloads by default and honors save-location choices for singles and batches', async () => {
@@ -214,7 +216,7 @@ test('uses direct downloads by default and honors save-location choices for sing
       },
     })
 
-    assert.equal((await manager.enqueueDownload(request)).ok, true)
+    expect((await manager.enqueueDownload(request)).ok).toBe(true)
     const results = await manager.batch(
       [2, 3].map(mediaIndex => ({
         ...request,
@@ -223,14 +225,11 @@ test('uses direct downloads by default and honors save-location choices for sing
       })),
     )
 
-    assert.deepEqual(
-      results.map(item => item.result.ok),
-      [true, true],
-    )
-    assert.equal(calls.length, 3)
+    expect(results.map(item => item.result.ok)).toStrictEqual([true, true])
+    expect(calls.length).toBe(3)
 
     for (const call of calls) {
-      assert.equal(call.saveAs, saveAs === true)
+      expect(call.saveAs).toBe(saveAs === true)
     }
   }
 })
@@ -242,9 +241,9 @@ test('deduplicates overlapping clicks and already-running transfers', async () =
     manager.enqueueDownload(request),
   ])
 
-  assert.deepEqual(results[0], results[1])
+  expect(results[0]).toStrictEqual(results[1])
   await manager.enqueueDownload(request)
-  assert.equal(calls.length, 1)
+  expect(calls.length).toBe(1)
 })
 
 test('restores progress from owned records after a background restart', async () => {
@@ -253,17 +252,17 @@ test('restores progress from owned records after a background restart', async ()
   await manager.enqueueDownload(request)
   const reopened = createDownloadManager(ports)
 
-  assert.equal((await reopened.list('123'))[0]?.bytesReceived, 25)
+  expect((await reopened.list('123'))[0]?.bytesReceived).toBe(25)
   const item = items.get(1)!
 
   item.bytesReceived = 100
   item.state = 'complete'
-  assert.equal((await reopened.list('123'))[0]?.state, 'complete')
-  assert.deepEqual(await reopened.list('999'), [])
+  expect((await reopened.list('123'))[0]?.state).toBe('complete')
+  expect(await reopened.list('999')).toStrictEqual([])
 })
 
-test('keeps queue action IDs unique across a restart at the same clock time', async t => {
-  t.mock.method(Date, 'now', () => 1000)
+test('keeps queue action IDs unique across a restart at the same clock time', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(1000)
   const { manager, ports, items } = setup()
   const singleSlot = {
     ...ports,
@@ -274,18 +273,18 @@ test('keeps queue action IDs unique across a restart at the same clock time', as
     },
   }
 
-  assert.equal((await manager.enqueueDownload(request)).ok, true)
+  expect((await manager.enqueueDownload(request)).ok).toBe(true)
   const [first] = await ports.readRecords()
   const reopened = createDownloadManager(singleSlot)
   const second = await reopened.enqueueDownload({ ...request, postId: '456' })
 
-  assert.ok(second.ok && second.downloadId < 0)
-  assert.notEqual(second.downloadId, first?.queueId)
-  assert.deepEqual(await reopened.action(second.downloadId, 'cancel'), {
+  expect.assert(second.ok && second.downloadId < 0)
+  expect(second.downloadId).not.toBe(first?.queueId)
+  expect(await reopened.action(second.downloadId, 'cancel')).toStrictEqual({
     ok: true,
   })
-  assert.equal(items.get(1)?.state, 'in_progress')
-  assert.equal((await reopened.list('456'))[0]?.state, 'cancelled')
+  expect(items.get(1)?.state).toBe('in_progress')
+  expect((await reopened.list('456'))[0]?.state).toBe('cancelled')
 })
 
 test('keeps old history distinct when the browser reuses its native download ID', async () => {
@@ -302,14 +301,14 @@ test('keeps old history distinct when the browser reuses its native download ID'
   ])
   const next = { ...request, postId: '456' }
 
-  assert.deepEqual(await manager.enqueueDownload(next), {
+  expect(await manager.enqueueDownload(next)).toStrictEqual({
     ok: true,
     downloadId: 1,
   })
-  assert.equal((await manager.list('123'))[0]?.id, -42)
-  assert.deepEqual(await manager.action(1, 'cancel'), { ok: true })
-  assert.equal(items.get(1)?.state, 'interrupted')
-  assert.equal((await manager.list('123'))[0]?.state, 'complete')
+  expect((await manager.list('123'))[0]?.id).toBe(-42)
+  expect(await manager.action(1, 'cancel')).toStrictEqual({ ok: true })
+  expect(items.get(1)?.state).toBe('interrupted')
+  expect((await manager.list('123'))[0]?.state).toBe('complete')
 })
 
 test('reports renamed and uniquified native filenames without directory paths', async () => {
@@ -319,21 +318,19 @@ test('reports renamed and uniquified native filenames without directory paths', 
   const item = items.get(1)!
 
   item.filename = '/Users/review/Downloads/renamed-by-user.mp4'
-  assert.equal((await manager.list('123'))[0]?.filename, 'renamed-by-user.mp4')
+  expect((await manager.list('123'))[0]?.filename).toBe('renamed-by-user.mp4')
 
   const reopened = createDownloadManager(ports)
 
   item.filename = String.raw`C:\Users\review\Downloads\video (1).mp4`
-  assert.equal((await reopened.list('123'))[0]?.filename, 'video (1).mp4')
+  expect((await reopened.list('123'))[0]?.filename).toBe('video (1).mp4')
 
   item.filename = ''
-  assert.equal(
-    (await reopened.list('123'))[0]?.filename,
+  expect((await reopened.list('123'))[0]?.filename).toBe(
     'ntnyq_2026-10-02_123_1_1280x720.mp4',
   )
   items.delete(1)
-  assert.equal(
-    (await reopened.list('123'))[0]?.filename,
+  expect((await reopened.list('123'))[0]?.filename).toBe(
     'ntnyq_2026-10-02_123_1_1280x720.mp4',
   )
 })
@@ -342,15 +339,15 @@ test('cancels and retries only owned failed downloads', async () => {
   const { manager, calls } = setup()
 
   await manager.enqueueDownload(request)
-  assert.deepEqual(await manager.action(1, 'cancel'), { ok: true })
-  assert.equal((await manager.list('123'))[0]?.state, 'cancelled')
-  assert.deepEqual(await manager.action(1, 'retry'), {
+  expect(await manager.action(1, 'cancel')).toStrictEqual({ ok: true })
+  expect((await manager.list('123'))[0]?.state).toBe('cancelled')
+  expect(await manager.action(1, 'retry')).toStrictEqual({
     ok: true,
     downloadId: 2,
   })
-  assert.equal((await manager.action(999, 'cancel')).ok, false)
-  assert.equal((await manager.action(2, 'retry')).ok, false)
-  assert.equal(calls.length, 2)
+  expect((await manager.action(999, 'cancel')).ok).toBe(false)
+  expect((await manager.action(2, 'retry')).ok).toBe(false)
+  expect(calls.length).toBe(2)
 })
 
 test('reports native byte totals as unknown and preserves network failures', async () => {
@@ -360,10 +357,10 @@ test('reports native byte totals as unknown and preserves network failures', asy
   const item = items.get(1)!
 
   item.totalBytes = -1
-  assert.equal((await manager.list('123'))[0]?.totalBytes, -1)
+  expect((await manager.list('123'))[0]?.totalBytes).toBe(-1)
   item.state = 'interrupted'
   item.error = 'NETWORK_FAILED'
-  assert.equal((await manager.list('123'))[0]?.error, 'NETWORK_FAILED')
+  expect((await manager.list('123'))[0]?.error).toBe('NETWORK_FAILED')
 })
 
 test('continues a batch after one failed save and reports per-video results', async () => {
@@ -382,15 +379,13 @@ test('continues a batch after one failed save and reports per-video results', as
   fail(second.url)
   const results = await manager.batch([request, second, third])
 
-  assert.deepEqual(
-    results.map(item => item.result.ok),
-    [true, false, true],
-  )
-  assert.deepEqual(
-    calls.map(item => item.url),
-    [request.url, second.url, third.url],
-  )
-  assert.equal((await manager.list('123')).length, 3)
+  expect(results.map(item => item.result.ok)).toStrictEqual([true, false, true])
+  expect(calls.map(item => item.url)).toStrictEqual([
+    request.url,
+    second.url,
+    third.url,
+  ])
+  expect((await manager.list('123')).length).toBe(3)
 })
 
 test('waits for each save dialog before starting the next batch item', async () => {
@@ -428,22 +423,19 @@ test('waits for each save dialog before starting the next batch item', async () 
   await firstStarted.promise
 
   try {
-    assert.deepEqual(started, [request.url])
+    expect(started).toStrictEqual([request.url])
   } finally {
     releaseFirst.resolve()
   }
 
   const results = await batch
 
-  assert.deepEqual(started, [request.url, second.url])
-  assert.deepEqual(
-    results.map(result => result.mediaIndex),
-    [1, 2],
-  )
+  expect(started).toStrictEqual([request.url, second.url])
+  expect(results.map(result => result.mediaIndex)).toStrictEqual([1, 2])
 })
 
-test('keeps actual downloads manageable when a persistence write fails', async t => {
-  const warning = t.mock.method(console, 'warn', () => {})
+test('keeps actual downloads manageable when a persistence write fails', async () => {
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const harness = setup()
   let writes = 0
   const manager = createDownloadManager({
@@ -463,11 +455,11 @@ test('keeps actual downloads manageable when a persistence write fails', async t
     },
   })
 
-  assert.equal((await manager.enqueueDownload(request)).ok, true)
-  assert.equal(warning.mock.callCount(), 1)
-  assert.equal((await manager.list('123'))[0]?.id, 1)
+  expect((await manager.enqueueDownload(request)).ok).toBe(true)
+  expect(warning).toHaveBeenCalledTimes(1)
+  expect((await manager.list('123'))[0]?.id).toBe(1)
   await manager.enqueueDownload(request)
-  assert.equal(harness.calls.length, 1)
+  expect(harness.calls.length).toBe(1)
 })
 
 test('forgets erased browser records without controlling other downloads', async () => {
@@ -475,8 +467,8 @@ test('forgets erased browser records without controlling other downloads', async
 
   await manager.enqueueDownload(request)
   items.delete(1)
-  assert.equal((await manager.list('123'))[0]?.state, 'missing')
-  assert.equal((await manager.action(1, 'cancel')).ok, false)
+  expect((await manager.list('123'))[0]?.state).toBe('missing')
+  expect((await manager.action(1, 'cancel')).ok).toBe(false)
 })
 
 test('persists cross-post queue admission before starting and respects concurrency', async () => {
@@ -491,8 +483,8 @@ test('persists cross-post queue admission before starting and respects concurren
     async download(options) {
       const saved = await ports.readRecords()
 
-      assert.equal(saved.length, 5)
-      assert.ok(saved.some(record => record.id < 0 && record.starting))
+      expect(saved.length).toBe(5)
+      expect(saved.some(record => record.id < 0 && record.starting)).toBe(true)
 
       return ports.download(options)
     },
@@ -504,22 +496,24 @@ test('persists cross-post queue admission before starting and respects concurren
     })),
   )
 
-  assert.equal(calls.length, 2)
-  assert.ok(results.every(result => result.result.ok))
-  assert.deepEqual(
-    results.map(result => result.postId),
-    ['1', '2', '3', '4', '5'],
-  )
+  expect(calls.length).toBe(2)
+  expect(results.every(result => result.result.ok)).toBe(true)
+  expect(results.map(result => result.postId)).toStrictEqual([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+  ])
   const statuses = await manager.list()
 
-  assert.equal(statuses.filter(status => status.state === 'queued').length, 3)
-  assert.equal(
-    statuses.filter(status => status.state === 'in_progress').length,
+  expect(statuses.filter(status => status.state === 'queued').length).toBe(3)
+  expect(statuses.filter(status => status.state === 'in_progress').length).toBe(
     2,
   )
-  assert.ok(
+  expect(
     statuses.every(status => status.author === 'ntnyq' && status.startedAt > 0),
-  )
+  ).toBe(true)
 })
 
 test('advances a durable queue after completion and worker restart without UI polling', async () => {
@@ -539,21 +533,20 @@ test('advances a durable queue after completion and worker restart without UI po
     { ...request, postId: '456' },
     { ...request, postId: '789' },
   ])
-  assert.equal(calls.length, 1)
+  expect(calls.length).toBe(1)
   items.get(1)!.state = 'complete'
   const reopened = createDownloadManager(configured)
 
   await reopened.refresh()
-  assert.equal(calls.length, 2)
-  assert.equal(
+  expect(calls.length).toBe(2)
+  expect(
     (await reopened.list()).filter(status => status.state === 'queued').length,
-    1,
-  )
+  ).toBe(1)
   items.get(2)!.state = 'interrupted'
   await reopened.refresh(2)
-  assert.equal(calls.length, 3)
+  expect(calls.length).toBe(3)
   await reopened.refresh(900)
-  assert.equal(calls.length, 3)
+  expect(calls.length).toBe(3)
 })
 
 test('serializes simultaneous admission so distinct requests cannot exceed the transfer limit', async () => {
@@ -572,12 +565,11 @@ test('serializes simultaneous admission so distinct requests cannot exceed the t
     ),
   )
 
-  assert.ok(results.every(result => result.ok))
-  assert.equal(calls.length, 1)
-  assert.equal(
+  expect(results.every(result => result.ok)).toBe(true)
+  expect(calls.length).toBe(1)
+  expect(
     (await manager.list()).filter(status => status.state === 'queued').length,
-    5,
-  )
+  ).toBe(5)
 })
 
 test('pauses queued and native tasks and queues native resumes behind the concurrency limit', async () => {
@@ -597,22 +589,20 @@ test('pauses queued and native tasks and queues native resumes behind the concur
   )!
 
   await manager.action(queued.id, 'pause')
-  assert.equal((await manager.list())[0]?.state, 'paused')
+  expect((await manager.list())[0]?.state).toBe('paused')
   await manager.action(1, 'pause')
-  assert.equal(calls.length, 1)
-  assert.equal(items.get(1)?.paused, true)
+  expect(calls.length).toBe(1)
+  expect(items.get(1)?.paused).toBe(true)
   await manager.action(queued.id, 'resume')
-  assert.equal(calls.length, 2)
+  expect(calls.length).toBe(2)
   await manager.action(1, 'resume')
-  assert.equal(
-    (await manager.list()).find(status => status.id === 1)?.state,
+  expect((await manager.list()).find(status => status.id === 1)?.state).toBe(
     'queued',
   )
-  assert.equal(items.get(1)?.paused, true)
+  expect(items.get(1)?.paused).toBe(true)
   await manager.action(2, 'cancel')
-  assert.equal(items.get(1)?.paused, false)
-  assert.equal(
-    (await manager.list()).find(status => status.id === 1)?.state,
+  expect(items.get(1)?.paused).toBe(false)
+  expect((await manager.list()).find(status => status.id === 1)?.state).toBe(
     'in_progress',
   )
 })
@@ -639,13 +629,13 @@ test('cancels queued work without native calls and preserves active tasks when c
 
   await manager.action(queued[0]!.id, 'cancel')
   await manager.action(queued[1]!.id, 'pause')
-  assert.equal(await manager.clear([1, queued[1]!.id, 999]), 0)
-  assert.equal(await manager.clear(), 1)
-  assert.equal((await manager.list()).length, 2)
-  assert.equal(calls.length, 1)
+  expect(await manager.clear([1, queued[1]!.id, 999])).toBe(0)
+  expect(await manager.clear()).toBe(1)
+  expect((await manager.list()).length).toBe(2)
+  expect(calls.length).toBe(1)
 
   for (const action of ['pause', 'resume', 'cancel', 'retry'] as const) {
-    assert.deepEqual(await manager.action(999, action), {
+    expect(await manager.action(999, action)).toStrictEqual({
       ok: false,
       error: 'foreignDownload',
     })
@@ -657,23 +647,22 @@ test('warns about completed media across quality URLs and requires explicit repe
 
   await manager.enqueueDownload(request)
   items.get(1)!.state = 'complete'
-  assert.deepEqual(
+  expect(
     await manager.enqueueDownload({
       ...request,
       url: request.url.replace('1280x720', '1920x1080'),
     }),
-    { ok: false, error: 'duplicateDownload' },
-  )
+  ).toStrictEqual({ ok: false, error: 'duplicateDownload' })
   items.delete(1)
-  assert.deepEqual(await manager.enqueueDownload(request), {
+  expect(await manager.enqueueDownload(request)).toStrictEqual({
     ok: false,
     error: 'duplicateDownload',
   })
-  assert.deepEqual(await manager.enqueueDownload(request, true), {
+  expect(await manager.enqueueDownload(request, true)).toStrictEqual({
     ok: true,
     downloadId: 2,
   })
-  assert.equal(calls.length, 2)
+  expect(calls.length).toBe(2)
 })
 
 test('allows an explicit retry of a failed repeat while still prompting on new duplicate requests', async () => {
@@ -684,11 +673,11 @@ test('allows an explicit retry of a failed repeat while still prompting on new d
   await manager.enqueueDownload(request, true)
   items.get(2)!.state = 'interrupted'
 
-  assert.deepEqual(await manager.enqueueDownload(request), {
+  expect(await manager.enqueueDownload(request)).toStrictEqual({
     ok: false,
     error: 'duplicateDownload',
   })
-  assert.deepEqual(await manager.action(2, 'retry'), {
+  expect(await manager.action(2, 'retry')).toStrictEqual({
     ok: true,
     downloadId: 3,
   })
@@ -709,13 +698,13 @@ test('recovers an ambiguous native-start handoff as an explicit retry instead of
   const manager = createDownloadManager(ports)
 
   await manager.refresh()
-  assert.equal(calls.length, 0)
+  expect(calls.length).toBe(0)
   const [status] = await manager.list()
 
-  assert.equal(status?.state, 'interrupted')
-  assert.equal(status?.error, 'START_INTERRUPTED')
-  assert.equal((await manager.action(-1, 'retry')).ok, true)
-  assert.equal(calls.length, 1)
+  expect(status?.state).toBe('interrupted')
+  expect(status?.error).toBe('START_INTERRUPTED')
+  expect((await manager.action(-1, 'retry')).ok).toBe(true)
+  expect(calls.length).toBe(1)
 })
 
 test('rejects queue admission before native effects when the initial storage write fails', async () => {
@@ -727,11 +716,11 @@ test('rejects queue admission before native effects when the initial storage wri
     },
   })
 
-  assert.deepEqual(await manager.enqueueDownload(request), {
+  expect(await manager.enqueueDownload(request)).toStrictEqual({
     ok: false,
     error: 'storage full',
   })
-  assert.equal(calls.length, 0)
+  expect(calls.length).toBe(0)
 })
 
 test('bounds terminal history without pruning active tasks or scanning completed native records', async () => {
@@ -754,17 +743,11 @@ test('bounds terminal history without pruning active tasks or scanning completed
   })
   const statuses = await manager.list()
 
-  assert.equal(statuses.length, 201)
-  assert.equal(statuses.filter(status => status.state === 'paused').length, 1)
-  assert.equal(
-    statuses.some(status => status.id === 1001),
-    false,
-  )
-  assert.equal(
-    statuses.some(status => status.id === 1021),
-    true,
-  )
-  assert.equal((await ports.readRecords()).length, 201)
+  expect(statuses.length).toBe(201)
+  expect(statuses.filter(status => status.state === 'paused').length).toBe(1)
+  expect(statuses.some(status => status.id === 1001)).toBe(false)
+  expect(statuses.some(status => status.id === 1021)).toBe(true)
+  expect((await ports.readRecords()).length).toBe(201)
 })
 
 test('limits outstanding work to one thousand while allowing existing task reuse', async () => {
@@ -780,28 +763,25 @@ test('limits outstanding work to one thousand while allowing existing task reuse
   )
   const manager = createDownloadManager(ports)
 
-  assert.deepEqual(
+  expect(
     await manager.enqueueDownload({ ...request, postId: '1001' }),
-    {
-      ok: false,
-      error: 'queueFull',
-    },
-  )
-  assert.equal(
-    (await manager.enqueueDownload({ ...request, postId: '1' })).ok,
+  ).toStrictEqual({
+    ok: false,
+    error: 'queueFull',
+  })
+  expect((await manager.enqueueDownload({ ...request, postId: '1' })).ok).toBe(
     true,
   )
-  assert.equal(calls.length, 0)
+  expect(calls.length).toBe(0)
   await manager.action(-1, 'cancel')
-  assert.equal(
+  expect(
     (await manager.enqueueDownload({ ...request, postId: '1001' })).ok,
-    true,
-  )
-  assert.equal(calls.length, 1)
+  ).toBe(true)
+  expect(calls.length).toBe(1)
 })
 
-test('recovers a failed handoff write on listing and retains queued action aliases after restart', async t => {
-  t.mock.method(console, 'warn', () => {})
+test('recovers a failed handoff write on listing and retains queued action aliases after restart', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
   const { ports, calls, items } = setup()
   let writes = 0
   const manager = createDownloadManager({
@@ -816,21 +796,21 @@ test('recovers a failed handoff write on listing and retains queued action alias
   })
   const result = await manager.enqueueDownload(request)
 
-  assert.ok(result.ok)
-  assert.ok(result.downloadId < 0)
-  assert.equal(calls.length, 0)
-  assert.equal((await manager.list())[0]?.state, 'in_progress')
-  assert.equal(calls.length, 1)
-  assert.deepEqual(await manager.action(result.downloadId, 'pause'), {
+  expect.assert(result.ok)
+  expect(result.downloadId).toBeLessThan(0)
+  expect(calls.length).toBe(0)
+  expect((await manager.list())[0]?.state).toBe('in_progress')
+  expect(calls.length).toBe(1)
+  expect(await manager.action(result.downloadId, 'pause')).toStrictEqual({
     ok: true,
   })
-  assert.equal(items.get(1)?.paused, true)
+  expect(items.get(1)?.paused).toBe(true)
   const reopened = createDownloadManager(ports)
 
-  assert.deepEqual(await reopened.action(result.downloadId, 'resume'), {
+  expect(await reopened.action(result.downloadId, 'resume')).toStrictEqual({
     ok: true,
   })
-  assert.equal(items.get(1)?.paused, false)
+  expect(items.get(1)?.paused).toBe(false)
 })
 
 test('keeps a native transfer manageable when the browser refuses to resume it', async () => {
@@ -844,17 +824,17 @@ test('keeps a native transfer manageable when the browser refuses to resume it',
 
   await manager.enqueueDownload(request)
   await manager.action(1, 'pause')
-  assert.deepEqual(await manager.action(1, 'resume'), {
+  expect(await manager.action(1, 'resume')).toStrictEqual({
     ok: false,
     error: 'NETWORK_FAILED',
   })
-  assert.equal(items.get(1)?.paused, true)
-  assert.equal(await manager.clear(), 0)
-  assert.equal((await manager.list())[0]?.state, 'paused')
+  expect(items.get(1)?.paused).toBe(true)
+  expect(await manager.clear()).toBe(0)
+  expect((await manager.list())[0]?.state).toBe('paused')
 })
 
-test('keeps admitted tasks and successful actions available during a preference read failure', async t => {
-  t.mock.method(console, 'warn', () => {})
+test('keeps admitted tasks and successful actions available during a preference read failure', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
   const { ports, calls } = setup()
   let reads = 0
   let canRead = true
@@ -875,19 +855,19 @@ test('keeps admitted tasks and successful actions available during a preference 
 
   const results = await manager.batch([request, { ...request, postId: '456' }])
 
-  assert.ok(results.every(({ result }) => result.ok))
-  assert.equal(reads, 1)
-  assert.equal(calls.length, 1)
+  expect(results.every(({ result }) => result.ok)).toBe(true)
+  expect(reads).toBe(1)
+  expect(calls.length).toBe(1)
 
   canRead = false
-  assert.deepEqual(await manager.action(1, 'cancel'), { ok: true })
-  assert.deepEqual(
-    (await manager.list()).map(item => item.state),
-    ['queued', 'cancelled'],
-  )
+  expect(await manager.action(1, 'cancel')).toStrictEqual({ ok: true })
+  expect((await manager.list()).map(item => item.state)).toStrictEqual([
+    'queued',
+    'cancelled',
+  ])
 
   canRead = true
   await manager.refresh()
-  assert.equal(calls.length, 2)
-  assert.equal((await manager.list())[0]?.state, 'in_progress')
+  expect(calls.length).toBe(2)
+  expect((await manager.list())[0]?.state).toBe('in_progress')
 })

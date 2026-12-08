@@ -36,9 +36,6 @@ const {
 } = useFloatingLauncher(buttonRef)
 
 defineExpose({
-  /**
-   * Restores keyboard focus when the download panel closes.
-   */
   focus() {
     buttonRef.value?.focus({ preventScroll: true })
   },

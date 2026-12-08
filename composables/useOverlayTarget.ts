@@ -5,6 +5,8 @@ import type { Ref } from 'vue'
 /**
  * Keeps portalled controls inside the extension's theme and Shadow DOM,
  * outside scrolling or transformed panel content.
+ *
+ * @param target - Reactive portal container for descendants of this surface.
  */
 export function provideOverlayTarget(
   target: Readonly<Ref<HTMLElement | null>>,

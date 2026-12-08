@@ -1,3 +1,6 @@
+/**
+ * Semantic icon names resolved by the extension's shared icon component.
+ */
 export type IconName =
   | 'alert'
   | 'back'

@@ -18,9 +18,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /**
-   * Opens the existing download panel for this post.
-   */
   open: []
 }>()
 
@@ -37,7 +34,6 @@ const {
   autoRefresh: false,
 })
 
-// Defer pointer clicks so a double-click queues downloads without opening the panel.
 const { start: openPanelLater, stop: cancelPanelOpen } = useTimeoutFn(
   () => emit('open'),
   400,
@@ -56,9 +52,6 @@ const highestRequests = computed(() => {
   )
 })
 
-/**
- * Opens the panel after a pointer single-click, or immediately for keyboard activation.
- */
 function handleClick(event: MouseEvent) {
   cancelPanelOpen()
 
@@ -73,9 +66,6 @@ function handleClick(event: MouseEvent) {
   }
 }
 
-/**
- * Queues every downloadable video at its highest quality after a trusted double-click.
- */
 async function handleDoubleClick(event: MouseEvent) {
   cancelPanelOpen()
 
@@ -92,9 +82,6 @@ async function handleDoubleClick(event: MouseEvent) {
   await submitDownloadRequests(highestRequests.value)
 }
 
-/**
- * Keeps completed-download confirmation behind a trusted user gesture.
- */
 function confirmDuplicate(event: MouseEvent) {
   if (event.isTrusted) {
     return confirmDuplicates()

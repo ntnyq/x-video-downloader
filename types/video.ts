@@ -1,3 +1,6 @@
+/**
+ * A downloadable MP4 rendition of an X video or animated GIF.
+ */
 export interface VideoVariant {
   /**
    * Video bitrate in bits per second, or zero when unavailable.
@@ -17,9 +20,14 @@ export interface VideoVariant {
   width: number
 }
 
-/** Media types explicitly identified by the X response. */
+/**
+ * Downloadable media types recognized from X metadata or a matching GIF preview.
+ */
 export type VideoMediaKind = 'animated_gif' | 'video'
 
+/**
+ * One video or animation associated with an X post.
+ */
 export interface VideoMedia {
   /**
    * Whether an HLS stream exists, including media with no downloadable MP4.
@@ -33,10 +41,15 @@ export interface VideoMedia {
    * Downloadable MP4 versions ordered by pixel count and then bitrate.
    */
   variants: VideoVariant[]
-  /** X media type, absent for DOM-only sources and older captures. */
+  /**
+   * Recognized X media type. Unknown sources and older captures may omit it.
+   */
   kind?: VideoMediaKind
 }
 
+/**
+ * Normalized post or standalone broadcast entry shown in the download workspace.
+ */
 export interface VideoPost {
   /**
    * Post identifier kept as a string to preserve large snowflake IDs.
@@ -54,16 +67,23 @@ export interface VideoPost {
    * Author screen name without the @ prefix, when available.
    */
   author?: string
-  /** Broadcast represented by this replay entry. */
+  /**
+   * Broadcast represented by this replay entry.
+   */
   broadcastId?: string
   /**
    * Post creation time normalized to an ISO 8601 string, when available.
    */
   createdAt?: string
-  /** Broadcast shared by a timeline card. */
+  /**
+   * Broadcast shared by a timeline card.
+   */
   relatedBroadcastId?: string
 }
 
+/**
+ * Snapshot of downloadable media available to the current tab.
+ */
 export interface PageVideos {
   /**
    * Whether the page response capture script has announced readiness.
@@ -79,6 +99,9 @@ export interface PageVideos {
   currentPostId?: string
 }
 
+/**
+ * Validated request to fetch one source rendition for a post's media item.
+ */
 export interface DownloadRequest {
   /**
    * One-based position of the video within its post, from 1 to 16.
@@ -104,10 +127,15 @@ export interface DownloadRequest {
    * Post creation time normalized to an ISO 8601 string, when available.
    */
   createdAt?: string
-  /** X media type used to choose the output format. */
+  /**
+   * X media type used to choose the output format.
+   */
   kind?: VideoMediaKind
 }
 
+/**
+ * Acceptance or failure reported by the native MP4 download manager.
+ */
 export type DownloadResult =
   | {
       /**

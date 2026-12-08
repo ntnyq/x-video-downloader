@@ -1,8 +1,7 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { stageReplay } from '../entrypoints/replay/stageReplay'
+import { expect, test, vi } from 'vitest'
+import { stageReplay } from '../../entrypoints/replay/stageReplay'
 
-test('stages an aligned backup segment and records the rendition switch for remuxing', async context => {
+test('stages an aligned backup segment and records the rendition switch for remuxing', async () => {
   const master = 'https://video.twimg.com/replay/master.m3u8'
   const media = `#EXTM3U
 #EXT-X-INDEPENDENT-SEGMENTS
@@ -42,11 +41,12 @@ backup.m3u8
   const written: Uint8Array<ArrayBuffer>[] = []
   const progress: number[] = []
 
-  context.mock.method(globalThis, 'fetch', (url: string) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(url => {
+    expect.assert(typeof url === 'string')
     const resource = url.slice(new URL('.', master).href.length)
     const body = responses.get(resource)
 
-    assert.ok(body, `Unexpected replay resource: ${url}`)
+    expect.assert(body, `Unexpected replay resource: ${url}`)
     requested.push(resource)
 
     return Promise.resolve(new Response(body))
@@ -54,7 +54,7 @@ backup.m3u8
 
   const directory = {
     getFileHandle(name: string) {
-      assert.equal(name, 'video.ts')
+      expect(name).toBe('video.ts')
 
       return {
         createWritable() {
@@ -76,13 +76,13 @@ backup.m3u8
     onProgress: ({ completed }) => progress.push(completed),
   })
 
-  assert.ok(!(staged.video instanceof Blob))
-  assert.deepEqual(staged.video.segmentOffsets, [0, first.byteLength])
-  assert.deepEqual(staged.video.renditionSwitches, [1])
-  assert.equal(staged.stagedBytes, first.byteLength + backup.byteLength)
-  assert.deepEqual(written, [first, backup])
-  assert.deepEqual(progress, [0, 1, 2])
-  assert.deepEqual(requested, [
+  expect.assert(!(staged.video instanceof Blob))
+  expect(staged.video.segmentOffsets).toStrictEqual([0, first.byteLength])
+  expect(staged.video.renditionSwitches).toStrictEqual([1])
+  expect(staged.stagedBytes).toBe(first.byteLength + backup.byteLength)
+  expect(written).toStrictEqual([first, backup])
+  expect(progress).toStrictEqual([0, 1, 2])
+  expect(requested).toStrictEqual([
     'master.m3u8',
     'primary.m3u8',
     'first.ts',

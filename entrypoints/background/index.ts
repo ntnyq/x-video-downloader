@@ -25,8 +25,14 @@ import { createDownloadManager } from './downloadManager'
 import type { DownloadPreferences } from '~/types/download'
 import type { DownloadRequest } from '~/types/video'
 
+/**
+ * Logger for extension lifecycle, runtime messages, and background operations.
+ */
 const log = logger.withTag('background')
 
+/**
+ * Registers extension lifecycle handlers and dispatches validated download messages to their task owners.
+ */
 export default defineBackground(() => {
   async function resumeDownload(id: number) {
     let onChanged:
@@ -130,11 +136,17 @@ export default defineBackground(() => {
     })
   })
 
-  /** Transfers admitted GIF sources to a reloadable, tab-scoped conversion page. */
+  /**
+   * Transfers admitted GIF sources to a reloadable, tab-scoped conversion page.
+   *
+   * @param requests - Validated GIF source requests in conversion order.
+   * @param preferences - Filename and save-dialog preferences captured for this job.
+   */
   async function openGifJob(
     requests: DownloadRequest[],
     preferences: DownloadPreferences,
   ) {
+    // Reserve a tab ID so the job is already available when the converter loads.
     const { id } = await browser.tabs.create({
       url: 'about:blank',
       active: false,

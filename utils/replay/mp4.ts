@@ -18,6 +18,15 @@ interface Box {
   end: number
 }
 
+/**
+ * Reads one MP4 box header and resolves the bounds of its payload.
+ *
+ * @param data - View over the source media bytes.
+ * @param start - Byte offset of the box header.
+ * @param end - Exclusive end offset of the containing region.
+ * @returns The four-character box type and payload bounds.
+ * @throws {ReplayFormatError} When the declared size or header exceeds the containing region.
+ */
 function readBox(data: DataView, start: number, end: number): Box {
   if (end - start < 8 || data.byteLength - start < 8) {
     throw new ReplayFormatError()
@@ -29,6 +38,7 @@ function readBox(data: DataView, start: number, end: number): Box {
   let size = data.getUint32(start)
   let header = 8
 
+  // MP4 size 1 signals a 64-bit length; size 0 extends to the end of the region.
   if (size === 1) {
     if (end - start < 16 || data.byteLength - start < 16) {
       throw new ReplayFormatError()

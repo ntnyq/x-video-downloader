@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   cpSync,
@@ -11,15 +10,28 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { expect, onTestFinished, test } from 'vitest'
 import { parse, stringify } from 'yaml'
-import { version } from '../package.json'
-import { prepareReleaseChangelog } from '../scripts/prepareRelease'
+import { version } from '../../package.json'
+import { prepareReleaseChangelog } from '../../scripts/prepareRelease'
+import { REPOSITORY_ROOT } from '../helpers/source'
 
-const ROOT = fileURLToPath(new URL('../', import.meta.url))
+/**
+ * Source repository root used to populate isolated release fixtures.
+ */
+const ROOT = fileURLToPath(REPOSITORY_ROOT)
+/**
+ * Bundled locale files that a successful release must update.
+ */
 const LOCALES = ['en', 'zh_CN', 'zh_TW', 'ja', 'ko'] as const
+/**
+ * Next patch version expected from the release fixture.
+ */
 const NEXT_VERSION = version.replace(/\d+$/, patch => String(Number(patch) + 1))
+/**
+ * Locale namespace derived from the expected release version.
+ */
 const NEXT_NAMESPACE = `v${NEXT_VERSION.replaceAll('.', '_')}`
 
 /**
@@ -27,6 +39,8 @@ const NEXT_NAMESPACE = `v${NEXT_VERSION.replaceAll('.', '_')}`
  */
 function createReleaseFixture() {
   const cwd = mkdtempSync(join(tmpdir(), 'xvd-release-'))
+
+  onTestFinished(() => rmSync(cwd, { recursive: true, force: true }))
 
   for (const path of [
     'package.json',
@@ -40,9 +54,13 @@ function createReleaseFixture() {
     'utils',
     'locales',
     'docs/changelog',
+    'vitest.config.ts',
     'wxt.config.ts',
-    'tests/changelog.test.ts',
-    'tests/i18n.test.ts',
+    'tests/helpers/i18n.ts',
+    'tests/helpers/source.ts',
+    'tests/helpers/wxt.ts',
+    'tests/release/changelog.test.ts',
+    'tests/release/i18n.test.ts',
   ]) {
     cpSync(join(ROOT, path), join(cwd, path), { recursive: true })
   }
@@ -88,6 +106,9 @@ function createReleaseFixture() {
 
 /**
  * Invokes the configured CLI with commits and tags confined to the fixture.
+ *
+ * @param cwd - Temporary Git repository used for the release test.
+ * @returns Subprocess status and captured output.
  */
 function runRelease(cwd: string) {
   return spawnSync(
@@ -101,25 +122,22 @@ function runRelease(cwd: string) {
         ...process.env,
         HUSKY: '0',
         RELEASE_TAG: '',
-        NODE_TEST_CONTEXT: undefined,
       },
     },
   )
 }
 
-test('the configured release command commits the bumped version, history and five translations together', t => {
+test('the configured release command commits the bumped version, history and five translations together', () => {
   const { cwd, git } = createReleaseFixture()
-
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const result = runRelease(cwd)
 
-  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`)
-  assert.equal(
+  expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0)
+  expect(
     JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')).version,
-    NEXT_VERSION,
-  )
-  assert.deepEqual(
+  ).toBe(NEXT_VERSION)
+  expect(
     git('show', '--pretty=', '--name-only', 'HEAD').split('\n').sort(),
+  ).toStrictEqual(
     [
       'package.json',
       'constants/changelog.ts',
@@ -127,59 +145,57 @@ test('the configured release command commits the bumped version, history and fiv
       ...LOCALES.map(locale => `locales/${locale}.yaml`),
     ].sort(),
   )
-  assert.equal(git('status', '--porcelain'), '')
-  assert.equal(git('tag', '--list', `v${NEXT_VERSION}`), `v${NEXT_VERSION}`)
+  expect(git('status', '--porcelain')).toBe('')
+  expect(git('tag', '--list', `v${NEXT_VERSION}`)).toBe(`v${NEXT_VERSION}`)
 
   for (const locale of LOCALES) {
     const messages = parse(
       readFileSync(join(cwd, `locales/${locale}.yaml`), 'utf8'),
     )
 
-    assert.equal(
-      messages.changelog.releases[NEXT_NAMESPACE].releaseExample,
+    expect(messages.changelog.releases[NEXT_NAMESPACE].releaseExample).toBe(
       `${locale}: Release example $1`,
     )
-    assert.ok(messages.changelog.releases[`v${version.replaceAll('.', '_')}`])
+    expect.assert(
+      messages.changelog.releases[`v${version.replaceAll('.', '_')}`],
+    )
   }
 
-  assert.deepEqual(
+  expect(
     parse(readFileSync(join(cwd, 'docs/changelog/unreleased.yaml'), 'utf8')),
-    {
-      baseTag: `v${NEXT_VERSION}`,
-      changes: [],
-    },
-  )
+  ).toStrictEqual({
+    baseTag: `v${NEXT_VERSION}`,
+    changes: [],
+  })
   const check = spawnSync('pnpm', ['release:check'], {
     cwd,
     encoding: 'utf8',
+    timeout: 60_000,
     env: {
       ...process.env,
       RELEASE_TAG: 'v99.0.0',
-      NODE_TEST_CONTEXT: undefined,
     },
   })
 
-  assert.notEqual(check.status, 0, `${check.stdout}\n${check.stderr}`)
-  assert.match(
-    `${check.stdout}\n${check.stderr}`,
+  expect(check.status, `${check.stdout}\n${check.stderr}`).not.toBe(0)
+  expect(`${check.stdout}\n${check.stderr}`).toMatch(
     /The release tag must match package.json/,
   )
 })
 
-for (const failure of [
+test.for([
   'empty',
   'missing-locale',
   'blank-message',
   'duplicate-id',
   'stale-base',
-] as const) {
-  test(`release rejects ${failure} notes before changing files or creating a commit or tag`, t => {
+] as const)(
+  'release rejects %s notes before changing files or creating a commit or tag',
+  failure => {
     const { cwd, draft, git } = createReleaseFixture()
-
-    t.after(() => rmSync(cwd, { recursive: true, force: true }))
     const change = draft.changes[0]
 
-    assert.ok(change)
+    expect.assert(change)
 
     switch (failure) {
       case 'empty':
@@ -205,21 +221,18 @@ for (const failure of [
     const head = git('rev-parse', 'HEAD')
     const result = runRelease(cwd)
 
-    assert.notEqual(result.status, 0, `${result.stdout}\n${result.stderr}`)
-    assert.match(
-      `${result.stdout}\n${result.stderr}`,
+    expect(result.status, `${result.stdout}\n${result.stderr}`).not.toBe(0)
+    expect(`${result.stdout}\n${result.stderr}`).toMatch(
       /release notes|translations|translation|Duplicate release key|Reconcile pending notes/,
     )
-    assert.equal(git('status', '--porcelain'), '')
-    assert.equal(git('rev-parse', 'HEAD'), head)
-    assert.equal(git('tag', '--list'), '')
-  })
-}
+    expect(git('status', '--porcelain')).toBe('')
+    expect(git('rev-parse', 'HEAD')).toBe(head)
+    expect(git('tag', '--list')).toBe('')
+  },
+)
 
-test('preparing a release checks every locale before writing and refuses existing release translations', t => {
+test('preparing a release checks every locale before writing and refuses existing release translations', () => {
   const { cwd, git } = createReleaseFixture()
-
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const packagePath = join(cwd, 'package.json')
   const manifest = JSON.parse(readFileSync(packagePath, 'utf8'))
 
@@ -234,20 +247,17 @@ test('preparing a release checks every locale before writing and refuses existin
   writeFileSync(localePath, stringify(messages))
   const diff = git('diff')
 
-  assert.throws(
-    () => prepareReleaseChangelog(cwd),
+  expect(() => prepareReleaseChangelog(cwd)).toThrow(
     /Release translations already exist/,
   )
-  assert.equal(git('diff'), diff)
+  expect(git('diff')).toBe(diff)
 })
 
-test('mismatched translation placeholders stop the release before commit and tag', t => {
+test('mismatched translation placeholders stop the release before commit and tag', () => {
   const { cwd, draft, git } = createReleaseFixture()
-
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const change = draft.changes[0]
 
-  assert.ok(change)
+  expect.assert(change)
   change.messages['ko'] = 'A translation missing its placeholder'
   writeFileSync(join(cwd, 'docs/changelog/unreleased.yaml'), stringify(draft))
   git('add', '.')
@@ -255,29 +265,26 @@ test('mismatched translation placeholders stop the release before commit and tag
   const head = git('rev-parse', 'HEAD')
   const result = runRelease(cwd)
 
-  assert.notEqual(result.status, 0, `${result.stdout}\n${result.stderr}`)
-  assert.match(`${result.stdout}\n${result.stderr}`, /ko: complete messages/)
-  assert.equal(git('rev-parse', 'HEAD'), head)
-  assert.equal(git('tag', '--list'), '')
+  expect(result.status, `${result.stdout}\n${result.stderr}`).not.toBe(0)
+  expect(`${result.stdout}\n${result.stderr}`).toMatch(/ko: complete messages/)
+  expect(git('rev-parse', 'HEAD')).toBe(head)
+  expect(git('tag', '--list')).toBe('')
 })
 
-test('release refuses a dirty working tree before changing the version', t => {
+test('release refuses a dirty working tree before changing the version', () => {
   const { cwd, git } = createReleaseFixture()
 
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
   writeFileSync(join(cwd, 'unrelated.txt'), 'Uncommitted work\n')
   const head = git('rev-parse', 'HEAD')
   const result = runRelease(cwd)
 
-  assert.notEqual(result.status, 0, `${result.stdout}\n${result.stderr}`)
-  assert.match(
-    `${result.stdout}\n${result.stderr}`,
+  expect(result.status, `${result.stdout}\n${result.stderr}`).not.toBe(0)
+  expect(`${result.stdout}\n${result.stderr}`).toMatch(
     /Git working tree is not clean/,
   )
-  assert.equal(
+  expect(
     JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')).version,
-    version,
-  )
-  assert.equal(git('rev-parse', 'HEAD'), head)
-  assert.equal(git('tag', '--list'), '')
+  ).toBe(version)
+  expect(git('rev-parse', 'HEAD')).toBe(head)
+  expect(git('tag', '--list')).toBe('')
 })

@@ -4,7 +4,12 @@ import { isRecord } from '../isRecord'
 import type { QualityPreference } from '../../types/download'
 import type { VideoMediaKind, VideoVariant } from '../../types/video'
 
-/** Recognizes X's downloadable post media kinds. */
+/**
+ * Recognizes X's downloadable post media kinds.
+ *
+ * @param value - Media type received at a capture or request boundary.
+ * @returns Whether the value is an X video or animated GIF identifier.
+ */
 export function isVideoMediaKind(value: unknown): value is VideoMediaKind {
   return isString(value) && ['animated_gif', 'video'].includes(value)
 }
@@ -46,7 +51,13 @@ export function normalizeMediaUrl(
   } catch {}
 }
 
-/** Identifies a DOM-only GIF when X serves both its animation and matching GIF thumbnail. */
+/**
+ * Identifies a DOM-only GIF when X serves both its animation and matching GIF thumbnail.
+ *
+ * @param url - Candidate video source exposed by the player.
+ * @param poster - Thumbnail URL whose GIF identifier must match the source.
+ * @returns Whether the source and thumbnail together identify an X GIF.
+ */
 export function isXGifPreview(url: string, poster: string): boolean {
   const source = normalizeMediaUrl(url)
 

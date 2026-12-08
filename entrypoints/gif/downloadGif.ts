@@ -10,20 +10,42 @@ import { logger } from '~/utils/logger'
 import { encodeGif } from './encodeGif'
 import type { DownloadRequest } from '~/types/video'
 
+/**
+ * Local storage key for the converter's GIF download history.
+ */
 const HISTORY_KEY = 'gifDownloadHistory'
+/**
+ * Maximum recently saved GIFs retained for duplicate detection.
+ */
 const MAX_HISTORY = 250
+/**
+ * Logger for recoverable GIF history failures.
+ */
 const log = logger.withTag('gif')
 
+/**
+ * Conversion phase or the number of frames processed by the encoder.
+ */
 export type GifDownloadProgress =
   | 'waiting'
   | 'fetching'
   | 'saving'
   | {
+      /**
+       * Number of frames acknowledged by the encoder so far.
+       */
       completed: number
+      /**
+       * Total number of frames scheduled for this conversion.
+       */
       total: number
     }
 
-/** Restores and validates the job associated with this extension tab. */
+/**
+ * Restores and validates the job associated with this extension tab.
+ *
+ * @returns The job and its save preferences, or undefined if the background reply is missing or invalid.
+ */
 export async function getGifJob() {
   const response: unknown = await browser.runtime.sendMessage({
     type: 'get-gif-job',
@@ -59,14 +81,29 @@ export async function getGifJob() {
   }
 }
 
-/** Reads the bounded history of GIFs saved by the converter. */
+/**
+ * Reads the bounded history of GIFs saved by the converter.
+ *
+ * @returns Stored history records, or an empty list when no history is present.
+ */
 async function readHistory() {
   const history = (await browser.storage.local.get(HISTORY_KEY))[HISTORY_KEY]
 
   return Array.isArray(history) ? history.filter(isRecord) : []
 }
 
-/** Converts and saves one item after checking this format's native history. */
+/**
+ * Converts and saves one item after checking this format's native history.
+ *
+ * @param request - Validated X animation source and post metadata.
+ * @param settings - Save preferences captured for the job.
+ * @param settings.filenameTemplate - Pattern expanded with the GIF's output dimensions.
+ * @param settings.saveAs - Whether to prompt for a save location.
+ * @param force - Whether the user explicitly confirmed a repeat download.
+ * @param signal - Cancels waiting, conversion, or saving.
+ * @param onProgress - Receives each phase and the encoder's frame counts.
+ * @returns The suggested filename after saving, or a duplicate result while the earlier file still exists.
+ */
 export async function downloadGif(
   request: DownloadRequest,
   settings: { filenameTemplate: string; saveAs: boolean },

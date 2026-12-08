@@ -5,6 +5,9 @@ import { Button } from '~/components/ui/button'
 import { isRecord } from '~/utils/isRecord'
 
 const props = defineProps<{
+  /**
+   * Captured broadcast identifier used to locate the replay on the source tab.
+   */
   broadcastId: string
 }>()
 

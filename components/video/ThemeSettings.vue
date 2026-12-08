@@ -18,11 +18,6 @@ const parsedColor = computed(() => parseThemeColor(draft.value))
 const isInvalid = computed(() => !!draft.value.trim() && !parsedColor.value)
 const isDisabled = computed(() => !isReady.value || isSaving.value)
 
-/**
- * Applies a color choice and announces successful persistence.
- *
- * @param value - Built-in identifier or validated RGB value.
- */
 async function applyTheme(value: string) {
   if (await saveTheme(value)) {
     toast.success(i18n.t('theme.saved'))

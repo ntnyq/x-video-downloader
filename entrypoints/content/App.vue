@@ -12,6 +12,9 @@ import { useTheme } from '~/composables/useTheme'
 import { isRecord } from '~/utils/isRecord'
 import type { PageVideos } from '~/types/video'
 
+/**
+ * State supplied by the content script that owns the floating download panel.
+ */
 interface Props {
   /**
    * Videos associated with posts on the current page.
@@ -27,8 +30,14 @@ interface Props {
   selectedPostId?: string
 }
 
+/**
+ * Current page snapshot and panel state supplied by the content script.
+ */
 const props = defineProps<Props>()
 
+/**
+ * Panel visibility, selection, and refresh requests sent to the content script.
+ */
 const emit = defineEmits<{
   /**
    * Requests that the floating download panel be opened.
@@ -48,16 +57,40 @@ const emit = defineEmits<{
   showAll: []
 }>()
 
+/**
+ * Color mode observed from the surrounding X page.
+ */
 const pageTheme = usePageTheme()
+/**
+ * Accent variables shared by the floating panel and its portalled descendants.
+ */
 const { themeStyle } = useTheme()
 
+/**
+ * Panel surface used when moving focus into the open panel.
+ */
 const surfaceRef = useTemplateRef('surfaceRef')
+/**
+ * Close action that receives focus when the user opens the panel.
+ */
 const closeButtonRef = useTemplateRef('closeButtonRef')
+/**
+ * Fallback launcher action that receives focus after the panel closes.
+ */
 const toggleButtonRef = useTemplateRef('toggleButtonRef')
+/**
+ * Portal container inside the content script's shadow root.
+ */
 const overlayRef = useTemplateRef('overlayRef')
 
+/**
+ * Localized feedback when the extension settings page cannot be opened.
+ */
 const settingsError = shallowRef('')
 
+/**
+ * Stable ID linking the panel to its controlling button.
+ */
 const panelId = useId()
 
 provideOverlayTarget(overlayRef)

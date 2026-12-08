@@ -21,6 +21,9 @@ import type {
   FloatingPosition,
 } from '../utils/ui/floatingPosition'
 
+/**
+ * Logger for floating launcher positioning and persistence.
+ */
 const log = logger.withTag('launcher')
 
 /**

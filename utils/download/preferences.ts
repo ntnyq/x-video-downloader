@@ -46,6 +46,9 @@ export function normalizeQuality(value: unknown): QualityPreference {
 
 /**
  * Resolves the stored icon placement, defaulting to the action row.
+ *
+ * @param value - Untrusted placement from storage or the settings form.
+ * @returns The supported placement.
  */
 export function normalizeDownloadButtonPosition(
   value: unknown,
@@ -53,7 +56,12 @@ export function normalizeDownloadButtonPosition(
   return value === 'postHeader' ? value : DEFAULT_DOWNLOAD_BUTTON_POSITION
 }
 
-/** Defaults older and invalid GIF preferences to the original MP4. */
+/**
+ * Defaults older and invalid GIF preferences to the original MP4.
+ *
+ * @param value - Untrusted GIF format from storage or the settings form.
+ * @returns GIF only when explicitly selected; otherwise MP4.
+ */
 export function normalizeGifDownloadFormat(value: unknown): GifDownloadFormat {
   return value === 'gif' ? 'gif' : 'mp4'
 }
@@ -62,7 +70,7 @@ export function normalizeGifDownloadFormat(value: unknown): GifDownloadFormat {
  * Validates stored preferences and supplies safe defaults for invalid fields.
  *
  * @param value - Untrusted preferences read from extension storage.
- * @returns Preferences with a valid quality, filename template, and save-dialog flag.
+ * @returns Effective preferences with supported formats, limits, and UI settings.
  */
 export function normalizePreferences(value: unknown): DownloadPreferences {
   const input = isRecord(value) ? value : {}

@@ -42,6 +42,7 @@ interface Props {
   disabled: boolean
   /**
    * Hides the row action when the footer is sufficient.
+   * @default false
    */
   hideDownload?: boolean
 }
@@ -49,17 +50,8 @@ interface Props {
 const props = defineProps<Props>()
 
 const emit = defineEmits<{
-  /**
-   * Reports the MP4 URL chosen in the quality selector.
-   */
   select: [url: string]
-  /**
-   * Reports whether this video should be included in the batch.
-   */
   check: [checked: boolean]
-  /**
-   * Requests a single-video download with the originating click event.
-   */
   download: [event: MouseEvent]
 }>()
 
@@ -88,9 +80,6 @@ const downloadLabel = computed(() =>
 
 const selectId = useId()
 
-/**
- * Applies the row checkbox state to its shared batch selection.
- */
 function handleCheck(value: boolean | 'indeterminate') {
   emit('check', value === true)
 }

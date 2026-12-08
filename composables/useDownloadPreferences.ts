@@ -12,11 +12,16 @@ import {
   saveAsSetting,
 } from '~/utils/storage/downloadPreferences'
 
+/**
+ * Shares normalized preferences and their storage updates across consumers
+ * on the same extension surface.
+ */
 export const useDownloadPreferences = createSharedComposable(() => {
   const preferences = shallowRef(normalizePreferences({}))
   const isReady = shallowRef(false)
   const preferenceError = shallowRef('')
 
+  // Storage updates that arrive during the initial read take precedence over its snapshot.
   const changed = new Set<string>()
   let isDisposed = false
 

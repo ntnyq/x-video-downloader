@@ -1,28 +1,34 @@
-import { applyPalette, GIFEncoder, quantize } from 'gifenc'
+import { GifEncoder } from '@ntnyq/gifkit'
 import type { GifEncoderRequest } from './encodeGif'
 
-const encoder = GIFEncoder()
+/**
+ * Encoder for one GIF, initialized once the first frame supplies its dimensions.
+ */
+let encoder: GifEncoder | undefined
 
 self.addEventListener(
   'message',
   ({ data }: MessageEvent<GifEncoderRequest>) => {
     if (data.type === 'finish') {
-      encoder.finish()
+      if (!encoder) {
+        throw new Error('Cannot finish a GIF without frames')
+      }
 
-      // The encoder may keep spare capacity. Send only the finished file bytes.
-      self.postMessage(new Blob([encoder.bytes()], { type: 'image/gif' }))
+      self.postMessage(new Blob([encoder.finish()], { type: 'image/gif' }))
 
       return
     }
 
     const { pixels, width, height, delay } = data
-    const palette = quantize(pixels, 256)
 
-    encoder.writeFrame(applyPalette(pixels, palette), width, height, {
-      delay,
-      palette,
-      repeat: 0,
+    encoder ??= new GifEncoder({
+      width,
+      height,
+      loop: 0,
+      // Video frames are encoded as opaque RGB.
+      alphaThreshold: 0,
     })
+    encoder.addFrame(pixels, { delayMs: delay, disposal: 'unspecified' })
     self.postMessage(null)
   },
 )

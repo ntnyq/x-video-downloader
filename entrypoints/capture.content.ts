@@ -16,6 +16,9 @@ import { isXUrl } from '~/utils/video/identity'
 import { extractVideoPosts } from '~/utils/video/posts'
 import type { VideoPost } from '~/types/video'
 
+/**
+ * Bookkeeping associated with a successfully opened page XMLHttpRequest.
+ */
 interface XhrRequest {
   /**
    * URL associated with one successful open call.
@@ -27,6 +30,9 @@ interface XhrRequest {
   cleanup?: () => void
 }
 
+/**
+ * Installs capture in the page's main world so it can observe responses returned to X.
+ */
 export default defineContentScript({
   matches: X_MATCHES,
   runAt: 'document_start',

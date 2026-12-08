@@ -8,12 +8,22 @@ import type { MaybeRefOrGetter } from 'vue'
 import type { DownloadStatus } from '~/types/download'
 import type { DownloadRequest } from '~/types/video'
 
+/**
+ * Tracks download history, batch requests, and repeat confirmations for the active view.
+ *
+ * @param postId - Reactive post filter; omit it to load history for all posts.
+ * @param contextKey - Reactive view identity used to discard replies for a previous selection.
+ * @param options - Controls automatic progress refresh.
+ * @param options.autoRefresh - Whether to refresh on mount, on context changes, and periodically. Defaults to true.
+ * @returns Download state and actions scoped to the current view.
+ */
 export function usePostDownloads(
   postId?: MaybeRefOrGetter<string>,
   contextKey?: MaybeRefOrGetter<string>,
   options: {
     /**
      * Whether to refresh progress on mount, context changes, and an interval.
+     * @default true
      */
     autoRefresh?: boolean
   } = {},

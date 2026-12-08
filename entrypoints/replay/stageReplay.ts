@@ -30,6 +30,9 @@ import type {
  * Segment download progress for the selected rendition.
  */
 export interface ReplayFetchingProgress {
+  /**
+   * Discriminator for replay segment download progress.
+   */
   phase: 'fetching'
   /**
    * Number of media segments written to temporary storage.

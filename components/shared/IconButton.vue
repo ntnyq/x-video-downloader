@@ -16,7 +16,6 @@ defineProps<{
 const buttonRef = useTemplateRef('buttonRef')
 
 defineExpose({
-  /** Returns keyboard focus to the action. */
   focus() {
     buttonRef.value?.focus()
   },

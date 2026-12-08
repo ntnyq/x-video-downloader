@@ -5,6 +5,12 @@ import { isRecord } from '~/utils/isRecord'
 import type { MaybeRefOrGetter } from 'vue'
 import type { DownloadRequest } from '~/types/video'
 
+/**
+ * Submits one media download and keeps pending feedback and repeat confirmation scoped to the current item.
+ *
+ * @param contextKey - Reactive item or post identity whose changes invalidate pending UI updates.
+ * @returns The download action and the feedback state for the current context.
+ */
 export function useVideoDownload(
   contextKey?: MaybeRefOrGetter<string | undefined>,
 ) {

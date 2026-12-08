@@ -1,19 +1,19 @@
-import assert from 'node:assert/strict'
-import { getEventListeners } from 'node:events'
-import { readFileSync } from 'node:fs'
-import { test } from 'node:test'
-import { setImmediate } from 'node:timers/promises'
-import { runInNewContext } from 'node:vm'
-import { safeParse } from '@ntnyq/utils'
-import ts from 'typescript'
-import * as constants from '../constants/video'
-import { isRecord } from '../utils/isRecord'
-import * as broadcast from '../utils/replay/broadcast'
-import * as identity from '../utils/video/identity'
-import * as posts from '../utils/video/posts'
+import { expect, test, vi } from 'vitest'
+import * as constants from '../../constants/video'
+import capture from '../../entrypoints/capture.content'
+import { isRecord } from '../../utils/isRecord'
+import * as broadcast from '../../utils/replay/broadcast'
+import { stubGlobals } from '../helpers/globals'
+import type { ContentScriptContext } from '#imports'
 
+/**
+ * Allowed MP4 URL embedded in the observed response fixture.
+ */
 const mediaUrl =
   'https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/sample.mp4'
+/**
+ * Minimal X response containing one downloadable video in the legacy media list.
+ */
 const payload = {
   rest_id: '2105974296740811141',
   legacy: {
@@ -42,6 +42,8 @@ function createHarness(response: Response) {
   const promise = Promise.resolve(response)
 
   class MockXhr extends EventTarget {
+    addedListeners = vi.spyOn(this as EventTarget, 'addEventListener')
+    removedListeners = vi.spyOn(this as EventTarget, 'removeEventListener')
     status = 200
     responseType = 'json'
     responseURL = ''
@@ -113,87 +115,27 @@ function createHarness(response: Response) {
       return listeners.push(listener)
     },
   }
-  const exports: {
-    /**
-     * Content-script definition exported by the transpiled capture entrypoint.
-     */
-    default?: {
-      /**
-       * Capture initializer invoked in the simulated page environment.
-       */
-      main: () => void
-    }
-  } = {}
-  const source = readFileSync(
-    new URL('../entrypoints/capture.content.ts', import.meta.url),
-    'utf8',
-  )
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText
 
-  runInNewContext(compiled, {
-    exports,
+  stubGlobals({
     window,
-    URL,
-    Request,
     XMLHttpRequest: MockXhr,
     location: { href: 'https://x.com/home', origin: 'https://x.com' },
-    /**
-     * Resolves capture dependencies to the actual parsing helpers and a WXT stub.
-     *
-     * @param id - Module identifier requested by the transpiled capture script.
-     * @returns The corresponding fixture or application module.
-     * @throws When the script imports an unexpected module.
-     */
-    require(id: string) {
-      if (id === '@ntnyq/utils') {
-        return {
-          safeParse,
-        }
-      }
-
-      if (id === '#imports') {
-        return {
-          /**
-           * Preserves the content-script definition for explicit initialization.
-           *
-           * @param definition - Definition supplied by the capture entrypoint.
-           * @returns The unchanged content-script definition.
-           */
-          defineContentScript: (definition: unknown) => definition,
-        }
-      }
-
-      if (id === '~/constants/video') {
-        return constants
-      }
-
-      if (id === '~/utils/replay/broadcast') {
-        return broadcast
-      }
-
-      if (id === '~/utils/isRecord') {
-        return {
-          isRecord,
-        }
-      }
-
-      if (id === '~/utils/video/identity') {
-        return identity
-      }
-
-      if (id === '~/utils/video/posts') {
-        return posts
-      }
-
-      throw new Error(id)
-    },
   })
-  exports.default?.main()
+  capture.main({} as ContentScriptContext)
+
+  function expectObserversReleased(xhr: MockXhr) {
+    const observers = xhr.addedListeners.mock.calls.filter(
+      ([event]) => event === 'load' || event === 'loadend',
+    )
+
+    expect(observers.map(([event]) => event)).toEqual(
+      expect.arrayContaining(['load', 'loadend']),
+    )
+
+    for (const [event, listener] of observers) {
+      expect(xhr.removedListeners).toHaveBeenCalledWith(event, listener)
+    }
+  }
 
   return {
     window,
@@ -201,6 +143,7 @@ function createHarness(response: Response) {
     listeners,
     promise,
     MockXhr,
+    expectObserversReleased,
   }
 }
 
@@ -209,23 +152,18 @@ test('boots independently, preserves fetch promise and leaves response readable'
   const harness = createHarness(response)
   const fetch = harness.window.fetch as (url: string) => Promise<Response>
 
-  assert.equal(
-    fetch('https://x.com/i/api/graphql/hash/TweetDetail'),
+  expect(fetch('https://x.com/i/api/graphql/hash/TweetDetail')).toBe(
     harness.promise,
   )
-  await setImmediate()
-  await setImmediate()
-  assert.equal(
-    isRecord(harness.messages[0]) && harness.messages[0]['type'],
+  expect(isRecord(harness.messages[0]) && harness.messages[0]['type']).toBe(
     'capture-ready',
   )
-  assert.equal(
-    harness.messages.some(
-      message => isRecord(message) && message['type'] === 'post',
-    ),
-    true,
-  )
-  assert.deepEqual(await response.json(), payload)
+  await vi.waitFor(() => {
+    expect(harness.messages).toContainEqual(
+      expect.objectContaining({ type: 'post' }),
+    )
+  })
+  expect(await response.json()).toStrictEqual(payload)
 })
 
 test('ignores direct-message operations and responses redirected outside the capture scope', async () => {
@@ -241,6 +179,7 @@ test('ignores direct-message operations and responses redirected outside the cap
     [messageUrl, Response.json(payload)],
     [tweetUrl, redirected],
   ] as const) {
+    const clone = vi.spyOn(response, 'clone')
     const harness = createHarness(response)
     const captureFetch = harness.window.fetch as (
       url: string,
@@ -251,12 +190,10 @@ test('ignores direct-message operations and responses redirected outside the cap
     xhr.open('GET', input)
     xhr.responseURL = response.url || input
     xhr.send()
-    await setImmediate()
-    await setImmediate()
-    assert.deepEqual(
+    expect(clone).not.toHaveBeenCalled()
+    expect(
       harness.messages.map(message => isRecord(message) && message['type']),
-      ['capture-ready'],
-    )
+    ).toStrictEqual(['capture-ready'])
   }
 })
 
@@ -272,13 +209,12 @@ test('replays cached videos when the isolated script starts later', async () => 
     origin: 'https://x.com',
     data: { channel: constants.VIDEO_CHANNEL, type: 'ready' },
   })
-  assert.equal(
+  expect(
     harness.messages.filter(
       message => isRecord(message) && message['type'] === 'post',
     ).length,
-    1,
-  )
-  assert.deepEqual(xhr.openArgs, [
+  ).toBe(1)
+  expect(xhr.openArgs).toStrictEqual([
     'GET',
     'https://x.com/i/api/graphql/hash/TweetDetail',
   ])
@@ -297,7 +233,7 @@ test('joins a direct BroadcastQuery response with a Periscope playback response 
   const fetch = harness.window.fetch as (url: string) => Promise<Response>
   const xhr = new harness.MockXhr()
 
-  assert.equal(response.headers.get('content-type'), null)
+  expect(response.headers.get('content-type')).toBeNull()
   await fetch(`https://api.x.com/1.1/live_video_stream/status/${mediaKey}`)
 
   xhr.responseType = 'text'
@@ -313,22 +249,23 @@ test('joins a direct BroadcastQuery response with a Periscope playback response 
   })
   xhr.open('GET', 'https://api.x.com/graphql/hash/BroadcastQuery')
   xhr.send()
-  await setImmediate()
-  await setImmediate()
+  await vi.waitFor(() => {
+    expect(harness.messages).toContainEqual(
+      expect.objectContaining({ type: 'broadcast-replay' }),
+    )
+  })
 
   const replay = harness.messages.find(
     message => isRecord(message) && message['type'] === 'broadcast-replay',
   )
 
-  assert.ok(isRecord(replay))
-  assert.equal(
-    broadcast.normalizeBroadcastReplay(replay['replay'])?.playlist,
+  expect.assert(isRecord(replay))
+  expect(broadcast.normalizeBroadcastReplay(replay['replay'])?.playlist).toBe(
     playlist,
   )
-  assert.equal(
+  expect(
     broadcast.normalizeBroadcastReplay(replay['replay'])?.post.broadcastId,
-    broadcastId,
-  )
+  ).toBe(broadcastId)
 })
 
 test('captures an X replay when the same-origin playback XHR has no content type', () => {
@@ -365,15 +302,13 @@ test('captures an X replay when the same-origin playback XHR has no content type
     message => isRecord(message) && message['type'] === 'broadcast-replay',
   )
 
-  assert.ok(isRecord(replay))
-  assert.equal(
-    broadcast.normalizeBroadcastReplay(replay['replay'])?.playlist,
+  expect.assert(isRecord(replay))
+  expect(broadcast.normalizeBroadcastReplay(replay['replay'])?.playlist).toBe(
     playlist,
   )
-  assert.equal(
+  expect(
     broadcast.normalizeBroadcastReplay(replay['replay'])?.post.broadcastId,
-    broadcastId,
-  )
+  ).toBe(broadcastId)
 })
 
 test('captures text JSON while ignoring malformed and non-object XHR payloads', () => {
@@ -391,30 +326,32 @@ test('captures text JSON while ignoring malformed and non-object XHR payloads', 
     xhr.responseText = responseText
     xhr.open('GET', 'https://x.com/i/api/graphql/hash/TweetDetail')
     xhr.send()
-    assert.equal(xhr.responseText, responseText)
+    expect(xhr.responseText).toBe(responseText)
   }
 
   const posts = harness.messages.filter(
     message => isRecord(message) && message['type'] === 'post',
   )
 
-  assert.equal(posts.length, 1)
+  expect(posts.length).toBe(1)
 })
 
 test('ignores unrelated requests, direct messages and cross-origin replay messages', async () => {
-  const harness = createHarness(Response.json(payload))
+  const response = Response.json(payload)
+  const clone = vi.spyOn(response, 'clone')
+  const harness = createHarness(response)
   const fetch = harness.window.fetch as (url: string) => Promise<Response>
 
   await fetch('https://other.test/i/api/graphql/hash/TweetDetail')
   await fetch('https://x.com/i/api/1.1/dm/inbox_initial_state.json')
-  await setImmediate()
-  assert.equal(harness.messages.length, 1)
+  expect(clone).not.toHaveBeenCalled()
+  expect(harness.messages.length).toBe(1)
   harness.listeners[0]?.({
     source: harness.window,
     origin: 'https://evil.test',
     data: { channel: constants.VIDEO_CHANNEL, type: 'ready' },
   })
-  assert.equal(harness.messages.length, 1)
+  expect(harness.messages.length).toBe(1)
 })
 
 for (const termination of ['abort', 'error', 'timeout']) {
@@ -427,23 +364,20 @@ for (const termination of ['abort', 'error', 'timeout']) {
     xhr.send()
     xhr.dispatchEvent(new Event(termination))
     xhr.dispatchEvent(new Event('loadend'))
-    assert.equal(getEventListeners(xhr, 'load').length, 0)
-    assert.equal(getEventListeners(xhr, 'loadend').length, 0)
+    harness.expectObserversReleased(xhr)
 
     xhr.autoComplete = true
     xhr.open('GET', 'https://x.com/i/api/1.1/dm/inbox_initial_state.json')
     xhr.send()
-    assert.equal(harness.messages.length, 1, 'only capture-ready is published')
+    expect(harness.messages.length, 'only capture-ready is published').toBe(1)
 
     xhr.open('GET', 'https://x.com/i/api/graphql/hash/TweetDetail')
     xhr.send()
-    assert.equal(
+    expect(
       harness.messages.length,
-      2,
       'a later eligible response is captured',
-    )
-    assert.equal(getEventListeners(xhr, 'load').length, 0)
-    assert.equal(getEventListeners(xhr, 'loadend').length, 0)
+    ).toBe(2)
+    harness.expectObserversReleased(xhr)
   })
 }
 
@@ -455,11 +389,10 @@ test('reopening a pending XHR replaces its observer even without a terminal even
   xhr.open('GET', 'https://x.com/i/api/graphql/hash/TweetDetail')
   xhr.send()
   xhr.open('GET', 'https://other.test/i/api/graphql/hash/TweetDetail')
-  assert.equal(getEventListeners(xhr, 'load').length, 0)
-  assert.equal(getEventListeners(xhr, 'loadend').length, 0)
+  harness.expectObserversReleased(xhr)
   xhr.autoComplete = true
   xhr.send()
-  assert.equal(harness.messages.length, 1)
+  expect(harness.messages.length).toBe(1)
 
   xhr.autoComplete = false
 
@@ -470,7 +403,7 @@ test('reopening a pending XHR replaces its observer even without a terminal even
 
   xhr.dispatchEvent(new Event('load'))
   xhr.dispatchEvent(new Event('loadend'))
-  assert.equal(harness.messages.length, 2, 'the replacement is captured once')
+  expect(harness.messages.length, 'the replacement is captured once').toBe(2)
 })
 
 test('a synchronous send failure preserves its error and leaves no stale capture observer', () => {
@@ -480,20 +413,14 @@ test('a synchronous send failure preserves its error and leaves no stale capture
 
   xhr.open('GET', 'https://x.com/i/api/graphql/hash/TweetDetail')
   xhr.sendError = error
-  assert.throws(
-    () => xhr.send(),
-    candidate => candidate === error,
+  expect(() => xhr.send()).toThrow(
+    expect.toSatisfy(candidate => candidate === error),
   )
-  assert.equal(getEventListeners(xhr, 'load').length, 0)
-  assert.equal(getEventListeners(xhr, 'loadend').length, 0)
+  harness.expectObserversReleased(xhr)
 
   xhr.sendError = undefined
   xhr.send()
-  assert.equal(
-    harness.messages.length,
-    2,
-    'retrying send captures exactly once',
-  )
+  expect(harness.messages.length, 'retrying send captures exactly once').toBe(2)
 })
 
 test('a rejected second send preserves capture of the already pending request', () => {
@@ -506,19 +433,15 @@ test('a rejected second send preserves capture of the already pending request', 
   const error = new Error('request already sent')
 
   xhr.sendError = error
-  assert.throws(
-    () => xhr.send(),
-    candidate => candidate === error,
+  expect(() => xhr.send()).toThrow(
+    expect.toSatisfy(candidate => candidate === error),
   )
   xhr.dispatchEvent(new Event('load'))
   xhr.dispatchEvent(new Event('loadend'))
-  assert.equal(
-    harness.messages.length,
+  expect(harness.messages.length, 'the pending request is captured once').toBe(
     2,
-    'the pending request is captured once',
   )
-  assert.equal(getEventListeners(xhr, 'load').length, 0)
-  assert.equal(getEventListeners(xhr, 'loadend').length, 0)
+  harness.expectObserversReleased(xhr)
 })
 
 test('a rejected open preserves the pending request identity and native error', () => {
@@ -531,13 +454,12 @@ test('a rejected open preserves the pending request identity and native error', 
   const error = new Error('invalid URL')
 
   xhr.openError = error
-  assert.throws(
-    () => xhr.open('GET', 'invalid URL'),
-    candidate => candidate === error,
+  expect(() => xhr.open('GET', 'invalid URL')).toThrow(
+    expect.toSatisfy(candidate => candidate === error),
   )
   xhr.dispatchEvent(new Event('load'))
   xhr.dispatchEvent(new Event('loadend'))
-  assert.equal(harness.messages.length, 2)
+  expect(harness.messages.length).toBe(2)
 })
 
 test('send inside the synchronous open event uses the new request eligibility', () => {
@@ -546,9 +468,8 @@ test('send inside the synchronous open event uses the new request eligibility', 
 
   xhr.addEventListener('readystatechange', () => xhr.send())
   xhr.open('GET', 'https://x.com/i/api/graphql/hash/TweetDetail')
-  assert.equal(harness.messages.length, 2, 'the eligible response is captured')
+  expect(harness.messages.length, 'the eligible response is captured').toBe(2)
   xhr.open('GET', 'https://x.com/i/api/1.1/dm/inbox_initial_state.json')
-  assert.equal(harness.messages.length, 2, 'the excluded response is ignored')
-  assert.equal(getEventListeners(xhr, 'load').length, 0)
-  assert.equal(getEventListeners(xhr, 'loadend').length, 0)
+  expect(harness.messages.length, 'the excluded response is ignored').toBe(2)
+  harness.expectObserversReleased(xhr)
 })

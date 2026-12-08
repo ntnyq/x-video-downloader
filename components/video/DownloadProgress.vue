@@ -21,10 +21,12 @@ interface Props {
   disabled: boolean
   /**
    * Displays source post and author for mixed-post lists.
+   * @default false
    */
   showPost?: boolean
   /**
    * Offers removal of terminal records from extension history.
+   * @default false
    */
   canRemove?: boolean
 }
@@ -32,26 +34,14 @@ interface Props {
 defineProps<Props>()
 
 const emit = defineEmits<{
-  /**
-   * Requests cancellation or retry with the download ID and originating click.
-   */
   action: [
     id: number,
     action: 'cancel' | 'retry' | 'pause' | 'resume',
     event: MouseEvent,
   ]
-  /**
-   * Removes one terminal history record without deleting its file.
-   */
   remove: [id: number, event: MouseEvent]
 }>()
 
-/**
- * Calculates whole-number download progress when the total size is known.
- *
- * @param item - Current browser download status.
- * @returns The completion percentage capped at 100, or undefined for an unknown total.
- */
 function percentage(item: DownloadStatus) {
   if (item.totalBytes <= 0) {
     return undefined
@@ -60,9 +50,6 @@ function percentage(item: DownloadStatus) {
   return Math.min(100, Math.floor((item.bytesReceived / item.totalBytes) * 100))
 }
 
-/**
- * Selects the status icon for a download, including queued and paused work.
- */
 function getStateIcon(state: DownloadStatus['state']): IconName {
   switch (state) {
     case 'complete':

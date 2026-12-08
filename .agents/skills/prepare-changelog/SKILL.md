@@ -7,8 +7,8 @@ description: Prepare X Video Downloader's five-language bundled changelog before
 
 Apply this workflow to the repository whose package name is `x-video-downloader`.
 Read the current `constants/changelog.ts`, `types/changelog.ts`, the five
-`locales/*.yaml` files, `package.json`, `tests/changelog.test.ts`, and
-`tests/i18n.test.ts` before editing.
+`locales/*.yaml` files, `package.json`, `tests/release/changelog.test.ts`, and
+`tests/release/i18n.test.ts` before editing.
 
 ## Choose the mode
 

@@ -54,7 +54,7 @@ export const DOWNLOAD_BUTTON_POSITION_OPTIONS: Array<{
 export const MAX_FILENAME_TEMPLATE_LENGTH = 160
 
 /**
- * Maximum UTF-8 byte length of a generated filename before the MP4 extension.
+ * Maximum UTF-8 byte length of a generated filename before the MP4 or GIF extension.
  */
 export const MAX_FILENAME_STEM_BYTES = 200
 
