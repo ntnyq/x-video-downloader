@@ -28,6 +28,9 @@ changelog:
       narrowPopupLayout: The download popup fits smaller browser viewports without overflowing.
       postVideoCapture: Video detection skips unrelated timestamps and malformed media links. Capture also excludes direct-message requests and responses redirected outside supported endpoints.
       replayQualityFallback: Replay downloads choose another compatible quality when the playlist does not specify a usable audio track for the preferred quality.
+    v0_0_6:
+      animatedGifDownload: Download animations from X as GIF files or save them as MP4, and choose the default format in Settings.
+      downloadButtonPosition: Choose whether the download icon appears in the post action row or next to the More button. Changes apply immediately.
   title: Changelog
   view: View changelog
 common:

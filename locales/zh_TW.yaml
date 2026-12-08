@@ -28,6 +28,9 @@ changelog:
       narrowPopupLayout: 下載彈出視窗可配合較小的瀏覽器可視區域，避免內容溢出。
       postVideoCapture: 影片偵測會略過無關的時間連結與格式錯誤的媒體連結。擷取範圍也會排除私訊請求，以及重新導向至支援的端點之外的回應。
       replayQualityFallback: 播放清單未為首選畫質指定可用音軌時，下載回放會自動選擇另一檔相容畫質。
+    v0_0_6:
+      animatedGifDownload: 支援將 X 動圖下載為 GIF 或儲存為 MP4，並可在設定中選擇預設格式。
+      downloadButtonPosition: 可將下載圖示放在貼文操作列或右上角的「⋯」旁，切換後立即生效。
   title: 更新日誌
   view: 查看更新日誌
 common:

@@ -28,6 +28,9 @@ changelog:
       narrowPopupLayout: 브라우저의 표시 영역이 작아도 다운로드 팝업이 화면 밖으로 넘치지 않습니다.
       postVideoCapture: 동영상 감지 시 관련 없는 시간 링크와 형식이 잘못된 미디어 링크를 건너뜁니다. 다이렉트 메시지 요청과 지원 범위 밖으로 리디렉션된 응답도 수집 대상에서 제외합니다.
       replayQualityFallback: 재생 목록에 선호하는 화질에 사용할 수 있는 오디오 트랙이 지정되지 않은 경우 호환되는 다른 화질로 다시보기를 다운로드합니다.
+    v0_0_6:
+      animatedGifDownload: X의 애니메이션을 GIF 또는 MP4로 저장하고 설정에서 기본 형식을 선택할 수 있습니다.
+      downloadButtonPosition: 다운로드 아이콘을 게시물 작업 표시줄이나 오른쪽 위 더 보기 버튼 옆에 배치할 수 있습니다. 변경 사항은 즉시 적용됩니다.
   title: 업데이트 내역
   view: 업데이트 내역 보기
 common:
